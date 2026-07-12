@@ -17,9 +17,9 @@ import { getAntdThemeProvider } from "./utils/store/config";
 import { clientEnv } from "@/env";
 import { useAppSelector } from "./stores/hooks";
 import { selectDarkMode } from "./stores/darkModeSlice";
-import { ScoreWebSocketListener } from "./components/ScoreWebSocketListener";
 import { AppVersionChecker } from "./components/AppVersionChecker";
-
+import ReactGA from "react-ga4";
+import TrackPageViews from "./components/TrackPageViews";
 // Wrapper component untuk ConfigProvider yang reactive terhadap dark mode
 function AntdConfigProvider({ children }: { children: React.ReactNode }) {
   const isDarkMode = useAppSelector(selectDarkMode);
@@ -31,6 +31,11 @@ function AntdConfigProvider({ children }: { children: React.ReactNode }) {
     </ConfigProvider>
   );
 }
+const MEASUREMENT_ID = clientEnv.FIREBASE_MEASUREMENT_ID;
+
+if (MEASUREMENT_ID) {
+  ReactGA.initialize(MEASUREMENT_ID);
+}
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <QueryClientProvider client={queryClient}>
@@ -40,6 +45,7 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
           <ToastProvider>
             <AntdConfigProvider>
               <AppVersionChecker>
+                <TrackPageViews />
                 <Router />
               </AppVersionChecker>
             </AntdConfigProvider>
