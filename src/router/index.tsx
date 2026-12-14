@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 
 // Lazy load semua pages untuk code splitting
 const DashboardAdministrator = lazy(() => import("@/pages/Admin/DashboardAdministrator"));
+const Awarding = lazy(() => import("@/pages/Admin/Awarding"));
 const LandingPage = lazy(() => import("../pages/Public/LandingPage").then(m => ({ default: m.LandingPage })));
 const Login = lazy(() => import("../pages/Login"));
 const Register = lazy(() => import("../pages/Register").then(m => ({ default: m.Register })));
@@ -82,6 +83,7 @@ const Orders = lazy(() => import("@/pages/Admin/Orders").then(m => ({ default: m
 
 // Player Pages
 const PlayerHome = lazy(() => import("@/pages/Players/Home").then(m => ({ default: m.PlayerHome })));
+const PlayerAwarding = lazy(() => import("@/pages/Players/Awarding").then(m => ({ default: m.PlayerAwarding })));
 const PlayerMatches = lazy(() => import("@/pages/Players/Matches").then(m => ({ default: m.PlayerMatches })));
 const PlayerProfile = lazy(() => import("@/pages/Players/Profile").then(m => ({ default: m.PlayerProfile })));
 const PlayerOrderHistory = lazy(() => import("@/pages/Players/OrderHistory").then(m => ({ default: m.PlayerOrderHistory })));
@@ -406,6 +408,14 @@ function Router() {
           element: (
             <LazyWrapper>
               <DashboardAdministrator />
+            </LazyWrapper>
+          ),
+        },
+        {
+          path: paths.administrator.awarding,
+          element: (
+            <LazyWrapper>
+              <Awarding />
             </LazyWrapper>
           ),
         },
@@ -918,6 +928,14 @@ function Router() {
       </ProtectedRoute>
       ),
       children: [
+        {
+          path: paths.player.awarding.template,
+          element: (
+            <LazyWrapper>
+              <PlayerAwarding />
+            </LazyWrapper>
+          ),
+        },
         {
           index: true,
           path: paths.player.home,

@@ -4,6 +4,7 @@ export const paths = {
   landingPage: "/",
   administrator: {
     dashboard: "/admin",
+    awarding: "/admin/awarding",
     masterData: {
       categories: "/admin/master-data/categories",
       sponsors: "/admin/master-data/sponsors",
@@ -154,6 +155,7 @@ export const paths = {
   },
   player: {
     home: "/player",
+    awarding: route(`/player/awarding/:seasonUuid`, { seasonUuid: stringParser }, {}),
     referee: {
       index: route("/player/referee/&:codes?", {
         codes: stringParser

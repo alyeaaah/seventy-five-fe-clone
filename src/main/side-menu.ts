@@ -59,6 +59,11 @@ const menu: Array<Menu | "divider"> = [
     title: "Players",
   },
   {
+    icon: "Trophy",
+    pathname: paths.administrator.awarding,
+    title: "Awarding",
+  },
+  {
     icon: "Network",
     pathname: paths.administrator.tournaments.index,
     title: "Tournament",
