@@ -7,10 +7,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>75 Tennis Club</title>
   <script>
-    // This runs before the module bundle, so it can recover when that bundle is missing.
+    // This runs before the module bundle, including when the bundle cannot start.
     window.addEventListener('error', function (event) {
       var target = event.target;
-      if (!target || !target.src || !target.src.includes('/assets/js/')) return;
+      var assetUrl = target && target.src;
+      if (!assetUrl || !assetUrl.includes('/assets/js/')) return;
       var key = 'asset-reload-attempt';
       var attempted = Number(sessionStorage.getItem(key) || 0);
       if (Date.now() - attempted > 60000) {
@@ -19,12 +20,23 @@
         url.searchParams.set('refresh', String(Date.now()));
         location.replace(url.href);
       } else {
-        document.addEventListener('DOMContentLoaded', function () {
+        var showError = function () {
           var root = document.getElementById('root');
           if (root && !root.hasChildNodes()) {
-            root.innerHTML = '<p style="font:16px sans-serif;padding:24px">The app could not load. Please refresh the page in a moment.</p>';
+            root.innerHTML = '<div style="font:16px sans-serif;padding:24px;color:#334155"><p>The app could not load.</p><button type="button" id="retry-app" style="padding:10px 16px;cursor:pointer">Try again</button></div>';
+            document.getElementById('retry-app').addEventListener('click', function () {
+              sessionStorage.removeItem(key);
+              var url = new URL(location.href);
+              url.searchParams.set('refresh', String(Date.now()));
+              location.replace(url.href);
+            });
           }
-        });
+        };
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', showError, { once: true });
+        } else {
+          showError();
+        }
       }
     }, true);
   </script>

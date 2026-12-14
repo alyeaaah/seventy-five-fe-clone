@@ -52,7 +52,7 @@ export default defineConfig(({ mode }) => {
         }
       },
       chunkSizeWarningLimit: 1000,
-      target: 'esnext'
+      target: 'es2020'
     },
     optimizeDeps: {
       include: ["tailwind-config", "firebase/app", "firebase/analytics"],
