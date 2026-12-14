@@ -146,10 +146,10 @@ export const PlayerHome = () => {
       {awardSeasons.length > 0 && <div className="col-span-12 sm:col-span-4 lg:col-span-3 xl:col-span-3 2xl:col-span-2 space-y-3">
         {awardSeasons.map(season => <Link key={season.uuid} to={paths.player.awarding({ seasonUuid: season.uuid }).$} className="block h-full overflow-hidden rounded-2xl border border-amber-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-md">
           <img src={season.cover_image} alt={season.title} className="h-28 w-full object-cover" />
-          <div className="p-4"><div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-amber-700"><Lucide icon="Trophy" className="h-4 w-4" /> Awarding season</div><h2 className="mt-2 text-lg font-bold text-slate-900">{season.title}</h2><p className="mt-2 text-sm text-slate-600">Awards date: {moment(season.award_date).format("D MMM YYYY")}</p><p className="mt-1 text-xs text-slate-500">Voting {moment(season.voting_start_at).format("D MMM")} – {moment(season.voting_end_at).format("D MMM YYYY")}</p><div className="mt-3 flex items-center gap-2 text-sm font-semibold text-emerald-800">View categories and vote <Lucide icon="ArrowRight" className="h-4 w-4" /></div></div>
+          <div className="p-4"><div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-amber-700"><Lucide icon="Trophy" className="h-4 w-4" /> Awarding season</div><h2 className="mt-2 text-lg font-bold text-slate-900">{season.title}</h2><p className="mt-2 text-sm text-slate-600">Awards date: {moment(season.award_date).format("D MMM YYYY")}</p><p className="mt-1 text-xs text-slate-500">Voting {moment(season.voting_start_at).format("D MMM")} – {moment(season.voting_end_at).format("D MMM YYYY")}</p><div className="mt-3 flex items-center gap-2 text-sm font-semibold text-emerald-800">Vote Now! <Lucide icon="ArrowRight" className="h-4 w-4" /></div></div>
         </Link>)}
       </div>}
-      <div className="col-span-12 sm:col-span-4 lg:col-span-3 xl:col-span-3 2xl:col-span-2">
+      <div className={`col-span-12 sm:col-span-4 lg:col-span-3 xl:col-span-3 2xl:col-span-2 ${awardSeasons.length > 0 ? "lg:hidden" : ""}`}>
         <PlayerMatchPlayedComponent
           title="Match Played"
           className="w-full h-full"

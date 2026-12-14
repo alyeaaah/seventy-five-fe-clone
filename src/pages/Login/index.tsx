@@ -16,6 +16,7 @@ import { useEffect, useRef, useState } from "react";
 import Confirmation, { AlertProps } from "@/components/Modal/Confirmation";
 import { useRouteParams } from "typesafe-routes/react-router";
 import { Modal } from "antd";
+import Lucide from "@/components/Base/Lucide";
 
 function Main() {
   const setUser = useSetAtom(userAtom);
@@ -42,6 +43,7 @@ function Main() {
   const [modalEmail, setModalEmail] = useState("");
   const [loginCode, setLoginCode] = useState("");
   const [codeSent, setCodeSent] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [resendCountdown, setResendCountdown] = useState(0);
   const resendCount = useRef(0);
 
@@ -232,14 +234,19 @@ function Main() {
                         control={methods.control}
                         render={({ field, fieldState }) => {
                           return (
-                            <FormInput
-                              type="password"
-                              onChange={field.onChange}
-                              className="block px-4 py-3 mt-4 intro-x min-w-full xl:min-w-[350px]"
-                              placeholder="Password"
-                              autoComplete="current-password"
-                              name="password"
-                            />
+                            <div className="relative mt-4 intro-x">
+                              <FormInput
+                                type={showPassword ? "text" : "password"}
+                                onChange={field.onChange}
+                                className="block px-4 py-3 pr-12 min-w-full xl:min-w-[350px]"
+                                placeholder="Password"
+                                autoComplete="current-password"
+                                name="password"
+                              />
+                              <button type="button" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword(current => !current)} className="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-slate-400 hover:text-primary">
+                                <Lucide icon={showPassword ? "EyeOff" : "Eye"} className="h-5 w-5" />
+                              </button>
+                            </div>
                           );
                         }}
                       />
