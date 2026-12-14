@@ -9,6 +9,9 @@ import { useToast } from "@/components/Toast/ToastContext";
 import { Dialog } from "@/components/Base/Headless";
 import { Select, Spin, Empty, Popconfirm, Switch } from "antd";
 import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useRouteParams } from "typesafe-routes/react-router";
+import { paths } from "@/router/paths";
 
 type AwardPlayer = { uuid: string; name: string; nickname?: string; avatar_url?: string | null };
 type Nominee = { uuid: string; title: string; description?: string | null; cover_image: string; enabled: boolean; voteCount?: number; players?: { player: AwardPlayer }[] };
@@ -19,6 +22,8 @@ type Editor = { kind: "category" | "nominee"; category: Category; nominee?: Nomi
 const api = createAxiosInstance();
 
 export default function Awarding() {
+  const navigate = useNavigate();
+  const { seasonUuid } = useRouteParams(paths.administrator.awardingDetail);
   const { showNotification } = useToast();
   const [categories, setCategories] = useState<Category[]>([]);
   const [seasons, setSeasons] = useState<AwardSeason[]>([]);
@@ -106,6 +111,10 @@ export default function Awarding() {
     try { await api.delete(`/awards/${category.uuid}`); await loadCategories(); showNotification({ duration: 2500, text: "Award deleted", icon: "Check", variant: "success" }); }
     catch (error: any) { showNotification({ duration: 3500, text: error?.message || "Could not delete award", icon: "XCircle", variant: "danger" }); }
   };
+  const resetSeasonVotes = async (season: AwardSeason) => {
+    try { await api.delete(`/award-seasons/${season.uuid}/votes`); await loadCategories(); showNotification({ duration: 2500, text: "Season votes reset", icon: "Check", variant: "success" }); }
+    catch (error: any) { showNotification({ duration: 3500, text: error?.message || "Could not reset votes", icon: "XCircle", variant: "danger" }); }
+  };
   const deleteNominee = async (category: Category, nominee: Nominee) => {
     try { await api.delete(`/awards/${category.uuid}/nominees/${nominee.uuid}`); await loadCategories(); showNotification({ duration: 2500, text: "Nominee deleted", icon: "Check", variant: "success" }); }
     catch (error: any) { showNotification({ duration: 3500, text: error?.message || "Could not delete nominee", icon: "XCircle", variant: "danger" }); }
@@ -130,16 +139,16 @@ export default function Awarding() {
 
   return <>
     <div className="flex flex-wrap items-center justify-between gap-3 mt-8 intro-y">
-      <div><h1 className="text-xl font-semibold">Awarding</h1><p className="mt-1 text-slate-500">Manage award seasons, categories, nominees, and live vote totals.</p></div>
-      <div className="flex gap-2"><Button onClick={() => openCategoryEditor()}><Lucide icon="Plus" className="w-4 h-4 mr-2" />New category</Button><Button variant="primary" onClick={() => openSeasonEditor()}><Lucide icon="Plus" className="w-4 h-4 mr-2" />New season</Button></div>
+      <div><h1 className="text-xl font-semibold">{seasonUuid ? "Awarding detail" : "Awarding"}</h1><p className="mt-1 text-slate-500">{seasonUuid ? "Manage categories and nominees for this season." : "Manage award seasons."}</p></div>
+      <div className="flex gap-2">{seasonUuid && <Button onClick={() => navigate(paths.administrator.awarding)}><Lucide icon="ArrowLeft" className="w-4 h-4 mr-2" />All seasons</Button>}{seasonUuid && <Button onClick={() => openCategoryEditor()}><Lucide icon="Plus" className="w-4 h-4 mr-2" />New category</Button>}{!seasonUuid && <Button variant="primary" onClick={() => openSeasonEditor()}><Lucide icon="Plus" className="w-4 h-4 mr-2" />New season</Button>}</div>
     </div>
-    {loading ? <div className="flex justify-center py-20"><Spin size="large" /></div> : seasons.length === 0 && categories.length === 0 ?
+    {loading ? <div className="flex justify-center py-20"><Spin size="large" /></div> : !seasonUuid ? <div className="mt-6 box overflow-hidden"><table className="w-full text-left"><thead><tr className="border-b border-slate-200 bg-slate-50 text-sm text-slate-500"><th className="p-4">Season</th><th className="p-4">Voting period</th><th className="p-4">Award date</th><th className="p-4">Status</th><th className="p-4"></th></tr></thead><tbody>{seasons.map(season => <tr key={season.uuid} className="border-b border-slate-100"><td className="p-4 font-semibold">{season.title}</td><td className="p-4 text-sm text-slate-500">{new Date(season.voting_start_at).toLocaleString()} – {new Date(season.voting_end_at).toLocaleString()}</td><td className="p-4 text-sm text-slate-500">{new Date(season.award_date).toLocaleDateString()}</td><td className="p-4"><span className={`rounded-full px-2.5 py-1 text-xs ${season.published ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>{season.published ? "Published" : "Draft"}</span></td><td className="p-4 text-right"><Button variant="primary" onClick={() => navigate(paths.administrator.awardingDetail({ seasonUuid: season.uuid }).$)}>Open detail</Button></td></tr>)}</tbody></table>{!seasons.length && <Empty className="py-12" description="No award seasons yet" />}</div> : seasons.length === 0 && categories.length === 0 ?
       <div className="mt-6 p-12 box"><Empty description="No awards yet"><Button variant="primary" onClick={() => openCategoryEditor()}>Create your first award</Button></Empty></div> :
       <div className="mt-6 space-y-6">
-      {seasons.map(season => <section key={season.uuid} className="overflow-hidden box intro-y">
+      {seasons.filter(season => season.uuid === seasonUuid).map(season => <section key={season.uuid} className="overflow-hidden box intro-y">
         <img src={season.cover_image} alt={season.title} className="h-44 w-full object-cover" />
-        <div className="p-5"><div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4"><div><div className="flex items-center gap-2"><h2 className="text-lg font-semibold">{season.title}</h2><span className={`rounded-full px-2.5 py-1 text-xs ${season.published ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>{season.published ? "Published" : "Draft"}</span></div><p className="mt-1 text-sm text-slate-500">Voting {new Date(season.voting_start_at).toLocaleString()} – {new Date(season.voting_end_at).toLocaleString()} · Award date {new Date(season.award_date).toLocaleDateString()}</p></div><div className="flex gap-2"><Button onClick={() => openSeasonEditor(season)}><Lucide icon="Pencil" className="w-4 h-4" /></Button><Popconfirm title="Delete this season?" description="Categories will become ungrouped; nominees and votes remain." onConfirm={() => deleteSeason(season)} okText="Delete" okButtonProps={{ danger: true }}><Button><Lucide icon="Trash" className="w-4 h-4 text-danger" /></Button></Popconfirm><Button variant="primary" onClick={() => openCategoryEditor(undefined, season.uuid)}><Lucide icon="Plus" className="w-4 h-4 mr-1" />New category</Button></div></div>
-        <div className="mt-4 space-y-5">{categories.filter(category => category.season_uuid === season.uuid).map(category => <CategoryCard key={category.uuid} category={category} openCategoryEditor={openCategoryEditor} openNomineeEditor={openNomineeEditor} deleteCategory={deleteCategory} deleteNominee={deleteNominee} />)}
+        <div className="p-5"><div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4"><div><div className="flex items-center gap-2"><h2 className="text-lg font-semibold">{season.title}</h2><span className={`rounded-full px-2.5 py-1 text-xs ${season.published ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>{season.published ? "Published" : "Draft"}</span></div><p className="mt-1 text-sm text-slate-500">Voting {new Date(season.voting_start_at).toLocaleString()} – {new Date(season.voting_end_at).toLocaleString()} · Award date {new Date(season.award_date).toLocaleDateString()}</p></div><div className="flex gap-2"><Popconfirm title="Reset all votes in this season?" description="Every player will be able to vote again in every category." onConfirm={() => resetSeasonVotes(season)} okText="Reset votes" okButtonProps={{ danger: true }}><Button><Lucide icon="RotateCcw" className="w-4 h-4" /></Button></Popconfirm><Button onClick={() => openSeasonEditor(season)}><Lucide icon="Pencil" className="w-4 h-4" /></Button><Popconfirm title="Delete this season?" description="Categories will become ungrouped; nominees and votes remain." onConfirm={() => deleteSeason(season)} okText="Delete" okButtonProps={{ danger: true }}><Button><Lucide icon="Trash" className="w-4 h-4 text-danger" /></Button></Popconfirm><Button variant="primary" onClick={() => openCategoryEditor(undefined, season.uuid)}><Lucide icon="Plus" className="w-4 h-4 mr-1" />New category</Button></div></div>
+          <div className="mt-4 space-y-5">{categories.filter(category => category.season_uuid === season.uuid).map(category => <CategoryCard key={category.uuid} category={category} openCategoryEditor={openCategoryEditor} openNomineeEditor={openNomineeEditor} deleteCategory={deleteCategory} deleteNominee={deleteNominee} />)}
           {!categories.some(category => category.season_uuid === season.uuid) && <p className="py-6 text-center text-sm text-slate-400">No categories in this season yet.</p>}</div>
         </div>
       </section>)}

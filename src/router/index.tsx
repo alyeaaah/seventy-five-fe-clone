@@ -412,6 +412,14 @@ function Router() {
           ),
         },
         {
+          path: paths.administrator.awardingDetail.template,
+          element: (
+            <LazyWrapper>
+              <Awarding />
+            </LazyWrapper>
+          ),
+        },
+        {
           path: paths.administrator.awarding,
           element: (
             <LazyWrapper>
