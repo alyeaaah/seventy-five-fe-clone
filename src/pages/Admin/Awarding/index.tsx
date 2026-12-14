@@ -90,7 +90,7 @@ export default function Awarding() {
     finally { setSaving(false); }
   };
   const saveNominee = async () => {
-    if (!nomineeForm.title.trim() || !nomineeForm.player_uuids.length) return showNotification({ duration: 3000, text: "Add a nominee title and at least one player", icon: "XCircle", variant: "danger" });
+    if (!nomineeForm.title.trim()) return showNotification({ duration: 3000, text: "Nominee title is required", icon: "XCircle", variant: "danger" });
     setSaving(true);
     try {
       const body = { ...nomineeForm, description: nomineeForm.description || null };
@@ -161,7 +161,7 @@ export default function Awarding() {
           <label className="block"><span className="mb-1 block text-sm font-medium">Nominee title *</span><FormInput value={nomineeForm.title} onChange={e => setNomineeForm({ ...nomineeForm, title: e.target.value })} placeholder="Enter nominee title" /><p className="mt-1 text-xs text-slate-500">You can use a custom title or a player name.</p></label>
           <label className="block"><span className="mb-1 block text-sm font-medium">Description</span><FormTextarea value={nomineeForm.description} onChange={e => setNomineeForm({ ...nomineeForm, description: e.target.value })} rows={3} placeholder="Optional nominee details" /></label>
           <div><span className="mb-1 block text-sm font-medium">Cover image (optional)</span><UploadDropzone index={0} uploadType="image" loading={uploading} fileList={nomineeForm.cover_image ? [nomineeForm.cover_image] : []} onChange={onUpload} onRemove={() => setNomineeForm({ ...nomineeForm, cover_image: "" })} /></div>
-          <div><span className="mb-1 block text-sm font-medium">Players *</span><Select mode="multiple" showSearch filterOption={false} onSearch={setPlayerSearch} loading={playersLoading} value={nomineeForm.player_uuids} onChange={player_uuids => {
+          <div><span className="mb-1 block text-sm font-medium">Players (optional)</span><Select mode="multiple" showSearch filterOption={false} onSearch={setPlayerSearch} loading={playersLoading} value={nomineeForm.player_uuids} onChange={player_uuids => {
             const generatedTitle = player_uuids.map(uuid => players.find((player: any) => player.uuid === uuid)?.name).filter(Boolean).join(" & ");
             setNomineeForm(current => ({ ...current, player_uuids, title: current.title || generatedTitle }));
           }} placeholder="Search and select one or more players" className="w-full" options={players.map((player: any) => ({ value: player.uuid, label: `${player.name}${player.nickname ? ` (${player.nickname})` : ""}` }))} notFoundContent={playersLoading ? <Spin size="small" /> : null} /></div>
