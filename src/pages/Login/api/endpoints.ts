@@ -1,6 +1,6 @@
 import { makeEndpoint, parametersBuilder } from "@zodios/core";
 import { z } from "zod";
-import { loginPayloadSchema, forgotPasswordPayloadSchema, resetPasswordPayloadSchema, mediaUploadPayloadSchema, userDataSchema } from "./schema";
+import { loginPayloadSchema, forgotPasswordPayloadSchema, resetPasswordPayloadSchema, mediaUploadPayloadSchema, userDataSchema, playerLoginCodeRequestSchema, playerLoginCodeVerifySchema } from "./schema";
 
 const loginApi = makeEndpoint({
   alias: "login",
@@ -10,6 +10,22 @@ const loginApi = makeEndpoint({
   response: z.object({
     token: z.string(),
   }),
+});
+
+const playerLoginCodeRequestApi = makeEndpoint({
+  alias: "requestPlayerLoginCode",
+  method: "post",
+  path: "/auth/player/request-code",
+  parameters: parametersBuilder().addBody(playerLoginCodeRequestSchema).build(),
+  response: z.object({ message: z.string() }),
+});
+
+const playerLoginCodeVerifyApi = makeEndpoint({
+  alias: "verifyPlayerLoginCode",
+  method: "post",
+  path: "/auth/player/verify-code",
+  parameters: parametersBuilder().addBody(playerLoginCodeVerifySchema).build(),
+  response: z.object({ token: z.string() }),
 });
 
 const forgotPasswordApi = makeEndpoint({
@@ -69,6 +85,8 @@ const mediaUploadPublicApi = makeEndpoint({
 
 export const endpoints = {
   loginApi,
+  playerLoginCodeRequestApi,
+  playerLoginCodeVerifyApi,
   forgotPasswordApi,
   resetPasswordApi,
   userDataApi,

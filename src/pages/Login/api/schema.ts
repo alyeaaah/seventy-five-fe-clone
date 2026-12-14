@@ -5,6 +5,12 @@ export const loginPayloadSchema = z.object({
   password: z.string({ required_error: "Password is required" }).min(3, "Password must be at least 3 characters long"),
 });
 
+export const playerLoginCodeRequestSchema = z.object({ email: z.string().email("Enter a valid email address") });
+export const playerLoginCodeVerifySchema = z.object({
+  email: z.string().email("Enter a valid email address"),
+  code: z.string().regex(/^\d{6}$/, "Enter the six-digit code"),
+});
+
 export const forgotPasswordPayloadSchema = z.object({
   email: z.string({ required_error: "Email is required" }).email("Invalid email address"),
 });

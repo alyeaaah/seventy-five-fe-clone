@@ -1,5 +1,5 @@
 import ThemeSwitcher from "@/components/ThemeSwitcher";
-import { FormInput, FormCheck } from "@/components/Base/Form";
+import { FormInput } from "@/components/Base/Form";
 import Button from "@/components/Base/Button";
 import clsx from "clsx";
 import { useSetAtom } from "jotai";
@@ -12,15 +12,19 @@ import { accessTokenAtom, userAtom } from "@/utils/store";
 import { IconLogo } from "@/assets/images/icons";
 import { Illustration } from "@/assets/images/illustrations/illustrations";
 import { useNavigate } from "react-router-dom";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Confirmation, { AlertProps } from "@/components/Modal/Confirmation";
 import { useRouteParams } from "typesafe-routes/react-router";
+import { Modal } from "antd";
 
 function Main() {
   const setUser = useSetAtom(userAtom);
   const setToken = useSetAtom(accessTokenAtom);
   const navigate = useNavigate();
   const { mutate: actionLoginApi, isPending: isLoading } = adminApiHooks.useLogin();
+  const { mutate: requestPlayerCode, isPending: isRequestingCode } = adminApiHooks.useRequestPlayerLoginCode();
+  const { mutate: verifyPlayerCode, isPending: isVerifyingCode } = adminApiHooks.useVerifyPlayerLoginCode();
+  const { mutate: sendPasswordReset, isPending: isSendingPasswordReset } = adminApiHooks.useForgotPassword();
   const { redirect } = useRouteParams(paths.login);
 
   const [modalAlert, setModalAlert] = useState<AlertProps>({
@@ -33,6 +37,20 @@ function Main() {
     size: "md",
     dismissable: true,
   });
+  const [isCodeModalOpen, setIsCodeModalOpen] = useState(false);
+  const [isPasswordResetModalOpen, setIsPasswordResetModalOpen] = useState(false);
+  const [modalEmail, setModalEmail] = useState("");
+  const [loginCode, setLoginCode] = useState("");
+  const [codeSent, setCodeSent] = useState(false);
+  const [resendCountdown, setResendCountdown] = useState(0);
+  const resendCount = useRef(0);
+
+  useEffect(() => {
+    if (resendCountdown <= 0) return;
+
+    const timer = window.setTimeout(() => setResendCountdown(seconds => seconds - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [resendCountdown]);
 
   const methods = useForm({
     defaultValues: {
@@ -98,6 +116,54 @@ function Main() {
       },
     });
   }
+  const showLoginError = (message: string) => setModalAlert({
+    ...modalAlert, title: "Login Failed", description: message, open: true, icon: "MailWarning", variant: "warning",
+    onClose: () => setModalAlert(current => ({ ...current, open: false })),
+    buttons: [{ label: "Close", variant: "outline-secondary", onClick: () => setModalAlert(current => ({ ...current, open: false })) }],
+  });
+  const onRequestCode = () => {
+    const email = modalEmail.trim();
+    if (!/^\S+@\S+\.\S+$/.test(email)) return showLoginError("Enter a valid email address.");
+    requestPlayerCode({ email }, {
+      onSuccess: () => {
+        setCodeSent(true);
+        setLoginCode("");
+        setResendCountdown(resendCount.current === 0 ? 30 : 60);
+        resendCount.current += 1;
+      },
+      onError: (error: any) => showLoginError(error?.message || "Could not request a sign-in code."),
+    });
+  };
+  const onVerifyCode = () => {
+    if (!/^\d{6}$/.test(loginCode)) return showLoginError("Enter the six-digit code sent to your email.");
+    verifyPlayerCode({ email: modalEmail.trim(), code: loginCode }, {
+      onSuccess: (response) => {
+        setToken(response.token);
+        adminApiClient.get("/user/get").then(result => {
+          setUser(result.data);
+          const target = redirect || paths.player.home;
+          setIsCodeModalOpen(false);
+          navigate(target);
+        }).catch(() => showLoginError("Signed in, but we could not load your player profile."));
+      },
+      onError: (error: any) => showLoginError(error?.message || "The sign-in code is invalid or expired."),
+    });
+  };
+  const onSendPasswordReset = () => {
+    const email = modalEmail.trim();
+    if (!/^\S+@\S+\.\S+$/.test(email)) return showLoginError("Enter a valid email address.");
+    sendPasswordReset({ email }, {
+      onSuccess: result => {
+        setIsPasswordResetModalOpen(false);
+        setModalAlert({
+          ...modalAlert, title: "Password reset requested", description: result.message, open: true, icon: "MailCheck", variant: "success",
+          onClose: () => setModalAlert(current => ({ ...current, open: false })),
+          buttons: [{ label: "Back to login", variant: "primary", onClick: () => setModalAlert(current => ({ ...current, open: false })) }],
+        });
+      },
+      onError: (error: any) => showLoginError(error?.message || "Could not request a password reset."),
+    });
+  };
   return (
     <>
       <div
@@ -178,22 +244,7 @@ function Main() {
                         }}
                       />
                     </div>
-                    <div className="flex mt-4 text-xs intro-x text-slate-600 dark:text-slate-500 sm:text-sm">
-                      <div className="flex items-center mr-auto">
-                        {/* <FormCheck.Input
-                          id="remember-me"
-                          type="checkbox"
-                          className="mr-2 border"
-                        />
-                        <label
-                          className="cursor-pointer select-none"
-                          htmlFor="remember-me"
-                        >
-                          Remember me
-                        </label> */}
-                      </div>
-                      <a href={paths.forgotPassword} className="text-primary hover:underline">Forgot Password?</a>
-                    </div>
+                    <div className="mt-4 flex items-center justify-between gap-3 text-sm"><button type="button" className="text-primary hover:underline" onClick={() => { setModalEmail(methods.getValues("username")); setIsPasswordResetModalOpen(true); }}>Forgot password?</button><button type="button" className="text-primary hover:underline" onClick={() => { setModalEmail(methods.getValues("username")); setLoginCode(""); setCodeSent(false); setIsCodeModalOpen(true); }}>Login with code</button></div>
                     <div className="mt-5 text-center intro-x xl:mt-8 xl:text-left">
                       <Button
                         variant="primary"
@@ -231,6 +282,19 @@ function Main() {
           </div>
         </div>
       </div>
+      <Modal title="Login with email code" open={isCodeModalOpen} onCancel={() => setIsCodeModalOpen(false)} footer={null} destroyOnClose>
+        <div className="space-y-4 pt-2">
+          <p className="text-sm text-slate-500">We’ll send a six-digit sign-in code to your player email.</p>
+          <FormInput type="email" autoComplete="email" placeholder="Email" value={modalEmail} onChange={event => setModalEmail(event.target.value)} />
+          {codeSent && <FormInput type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} className="tracking-[0.5em] text-center" placeholder="Six-digit code" value={loginCode} onChange={event => setLoginCode(event.target.value.replace(/\D/g, "").slice(0, 6))} />}
+          <div className="flex justify-end gap-2">
+            {!codeSent ? <Button variant="primary" onClick={onRequestCode} disabled={isRequestingCode}>{isRequestingCode ? "Sending…" : "Send code"}</Button> : <><Button variant="outline-secondary" onClick={onRequestCode} disabled={isRequestingCode || resendCountdown > 0}>{isRequestingCode ? "Sending…" : resendCountdown > 0 ? `Resend code in ${resendCountdown}s` : "Resend code"}</Button><Button variant="primary" onClick={onVerifyCode} disabled={isVerifyingCode || loginCode.length !== 6}>{isVerifyingCode ? "Verifying…" : "Verify and sign in"}</Button></>}
+          </div>
+        </div>
+      </Modal>
+      <Modal title="Reset your password" open={isPasswordResetModalOpen} onCancel={() => setIsPasswordResetModalOpen(false)} footer={null} destroyOnClose>
+        <div className="space-y-4 pt-2"><p className="text-sm text-slate-500">Enter your account email and we’ll send password reset instructions if an account matches.</p><FormInput type="email" autoComplete="email" placeholder="Email" value={modalEmail} onChange={event => setModalEmail(event.target.value)} /><div className="flex justify-end gap-2"><Button variant="outline-secondary" onClick={() => setIsPasswordResetModalOpen(false)}>Cancel</Button><Button variant="primary" onClick={onSendPasswordReset} disabled={isSendingPasswordReset}>{isSendingPasswordReset ? "Sending…" : "Send reset email"}</Button></div></div>
+      </Modal>
       <Confirmation
         title={modalAlert.title || "Register"}
         description={modalAlert.description || "Are you sure you want to register?"}
