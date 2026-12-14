@@ -53,6 +53,16 @@ jobs:
           chmod 600 key.pem
         env:
           PRIVATE_KEY: ${{ secrets.PRIVATE_KEY }}
+      - name: Test SSH Connection
+        run: |
+          echo "SERVER_USER length: ${#SERVER_USER}"
+          echo "SERVER_HOST length: ${#SERVER_HOST}"
+          echo "PRIVATE_KEY length: ${#PRIVATE_KEY}"
+          ssh -v -i key.pem -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }} "echo 'SSH connection successful'"
+        env:
+          PRIVATE_KEY: ${{ secrets.PRIVATE_KEY }}
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
 
       - name: Deploy frontend (React app) via rsync over SSH
         run: |
