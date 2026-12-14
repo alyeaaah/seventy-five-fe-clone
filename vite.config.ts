@@ -103,11 +103,6 @@ export default defineConfig(({ mode }) => {
           navigateFallback: null,
           runtimeCaching: [
             {
-              urlPattern: ({ request }) => request.mode === 'navigate',
-              handler: 'NetworkFirst',
-              options: { cacheName: 'pages-cache', networkTimeoutSeconds: 3 }
-            },
-            {
               urlPattern: /^https:\/\/api\./i,
               handler: 'NetworkFirst',
               options: {
