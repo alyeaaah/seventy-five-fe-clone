@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 // Lazy load semua pages untuk code splitting
 const DashboardAdministrator = lazy(() => import("@/pages/Admin/DashboardAdministrator"));
 const Awarding = lazy(() => import("@/pages/Admin/Awarding"));
+const AwardSummary = lazy(() => import("@/pages/Admin/Awarding/Summary"));
 const LandingPage = lazy(() => import("../pages/Public/LandingPage").then(m => ({ default: m.LandingPage })));
 const Login = lazy(() => import("../pages/Login"));
 const Register = lazy(() => import("../pages/Register").then(m => ({ default: m.Register })));
@@ -408,6 +409,14 @@ function Router() {
           element: (
             <LazyWrapper>
               <DashboardAdministrator />
+            </LazyWrapper>
+          ),
+        },
+        {
+          path: paths.administrator.awardingSummary.template,
+          element: (
+            <LazyWrapper>
+              <AwardSummary />
             </LazyWrapper>
           ),
         },

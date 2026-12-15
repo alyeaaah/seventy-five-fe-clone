@@ -6,6 +6,7 @@ export const paths = {
     dashboard: "/admin",
     awarding: "/admin/awarding",
     awardingDetail: route(`/admin/awarding/:seasonUuid`, { seasonUuid: stringParser }, {}),
+    awardingSummary: route(`/admin/awarding/:seasonUuid/summary`, { seasonUuid: stringParser }, {}),
     masterData: {
       categories: "/admin/master-data/categories",
       sponsors: "/admin/master-data/sponsors",
