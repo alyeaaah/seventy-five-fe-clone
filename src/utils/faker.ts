@@ -197,6 +197,32 @@ export const defaultBio = [
   "I’ve always felt a connection to tennis, and it's a sport I continue to embrace for both the challenge and the thrill it offers. Over the years, I've developed a well-rounded game that reflects my commitment to hard work and continuous improvement. Whether it’s through refining my volleys or learning to read my opponent’s game, I’m always looking for ways to enhance my performance. Tennis has not only kept me physically fit but has also taught me valuable lessons in focus, resilience, and sportsmanship.",
   "My journey in tennis has been all about growth and passion. I’ve worked diligently to perfect my technique, focusing on everything from my footwork to my serve. Tennis has become more than just a sport for me; it's a way to push myself, test my limits, and learn from every match. What keeps me coming back to the court is the constant opportunity for improvement and the sheer enjoyment of playing. Off the court, I’m always striving for balance, and tennis has helped me cultivate that mindset in many aspects of my life."
 ]
+
+export const awardingIcons = [
+  "https://res.cloudinary.com/doqyrkqgw/image/upload/v1797319303/Triumphant_Tennis_Team_Lift_1_p5viju.png",
+  "https://res.cloudinary.com/doqyrkqgw/image/upload/v1797319303/Tennis_Racket_and_Champagne_Poster_1_bef1hm.png",
+  "https://res.cloudinary.com/doqyrkqgw/image/upload/v1797319303/Tennis_Champion_Toasting_in_Silhouette_1_mbpizq.png",
+  "https://res.cloudinary.com/doqyrkqgw/image/upload/v1797319303/Vintage_Hat-Wearing_Woman_Silhouette_1_1_nzmkyq.png",
+  "https://res.cloudinary.com/doqyrkqgw/image/upload/v1797318776/logo_sf_g4ze6r.png"
+]
+export const awardingSeparator = [
+  "https://res.cloudinary.com/doqyrkqgw/image/upload/v1797363563/diamond-fill_cqtfa4.png",
+  "https://res.cloudinary.com/doqyrkqgw/image/upload/v1797363563/diamond_rnaqlk.png"
+]
+
+export const dummyLegendPlayers = [
+  "https://res.cloudinary.com/doqyrkqgw/image/upload/v1797446011/Steffi-Graf_clwzxz.png",
+  "https://res.cloudinary.com/doqyrkqgw/image/upload/v1797446011/Serena-Williams_ghxjy6.png",
+  "https://res.cloudinary.com/doqyrkqgw/image/upload/v1797446009/Roger-Federer_t7fdwi.png",
+  "https://res.cloudinary.com/doqyrkqgw/image/upload/v1797446007/Rafael-Nadal_ihwgvc.png",
+  "https://res.cloudinary.com/doqyrkqgw/image/upload/v1797446006/Pete-Sampras_axi4c0.png",
+  "https://res.cloudinary.com/doqyrkqgw/image/upload/v1797446005/Novak-Djokovic_kxjjt6.png",
+  "https://res.cloudinary.com/doqyrkqgw/image/upload/v1797446004/Martina-Navratilova_mznr1r.png",
+  "https://res.cloudinary.com/doqyrkqgw/image/upload/v1797446004/Martina-Navratilova_mznr1r.png",
+  "https://res.cloudinary.com/doqyrkqgw/image/upload/v1797446003/Chris-Evert_lqq59z.png",
+  "https://res.cloudinary.com/doqyrkqgw/image/upload/v1797446002/Bjorn-Borg_djzmgi.png",
+  "https://res.cloudinary.com/doqyrkqgw/image/upload/v1797446002/Billie-Jean-King_eufj76.png"
+]
 interface Users {
   name: string;
   gender: string;
