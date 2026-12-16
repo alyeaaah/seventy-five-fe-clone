@@ -15,13 +15,20 @@ import { useNavigate } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
 import Confirmation, { AlertProps } from "@/components/Modal/Confirmation";
 import { useRouteParams } from "typesafe-routes/react-router";
-import { Modal } from "antd";
+import { Modal, message } from "antd";
 import Lucide from "@/components/Base/Lucide";
 
 function Main() {
   const setUser = useSetAtom(userAtom);
   const setToken = useSetAtom(accessTokenAtom);
   const navigate = useNavigate();
+  const handleViolation = (error: any) => {
+    if (error?.code !== "PLAYER_VIOLATION" && error?.response?.data?.code !== "PLAYER_VIOLATION") return false;
+    setIsCodeModalOpen(false);
+    message.error("You have been violating our rules. Contact our team if you feel you have not violated our rules.", 10);
+    navigate(paths.landingPage);
+    return true;
+  };
   const { mutate: actionLoginApi, isPending: isLoading } = adminApiHooks.useLogin();
   const { mutate: requestPlayerCode, isPending: isRequestingCode } = adminApiHooks.useRequestPlayerLoginCode();
   const { mutate: verifyPlayerCode, isPending: isVerifyingCode } = adminApiHooks.useVerifyPlayerLoginCode();
@@ -85,6 +92,7 @@ function Main() {
         });
       },
       onError: (e) => {
+        if (handleViolation(e)) return;
         setModalAlert({
           ...modalAlert,
           title: "Login Failed",
@@ -133,7 +141,7 @@ function Main() {
         setResendCountdown(resendCount.current === 0 ? 30 : 60);
         resendCount.current += 1;
       },
-      onError: (error: any) => showLoginError(error?.message || "Could not request a sign-in code."),
+      onError: (error: any) => { if (!handleViolation(error)) showLoginError(error?.message || "Could not request a sign-in code."); },
     });
   };
   const onVerifyCode = () => {
@@ -148,7 +156,7 @@ function Main() {
           navigate(target);
         }).catch(() => showLoginError("Signed in, but we could not load your player profile."));
       },
-      onError: (error: any) => showLoginError(error?.message || "The sign-in code is invalid or expired."),
+      onError: (error: any) => { if (!handleViolation(error)) showLoginError(error?.message || "The sign-in code is invalid or expired."); },
     });
   };
   const onSendPasswordReset = () => {

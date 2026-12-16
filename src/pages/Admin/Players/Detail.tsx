@@ -1,16 +1,19 @@
-import React from "react";
+import React, { useState } from "react";
 import { useRouteParams } from "typesafe-routes/react-router";
 import { paths } from "@/router/paths";
 import { useAtomValue } from "jotai";
 import { userAtom } from "@/utils/store";
 import Button from "@/components/Base/Button";
 import Lucide from "@/components/Base/Lucide";
-import { Divider, Progress } from "antd";
+import { Checkbox, Divider, Input, Modal, Progress, message } from "antd";
+import { createAxiosInstance } from "@/utils/axios";
+import { queryClient } from "@/utils/react-query";
 import { PlayerHomeApiHooks } from "@/pages/Players/Home/api";
 import Image from "@/components/Image";
 import moment from "moment";
 import LayoutWrapper from "@/components/LayoutWrapper";
 import { useNavigate } from "react-router-dom";
+import { updateAccessPayloadSchema } from "./api/schema";
 
 interface PlayerDetailProps { }
 
@@ -19,6 +22,40 @@ export const PlayerDetail: React.FC<PlayerDetailProps> = () => {
   const queryParams = useRouteParams(paths.administrator.players.detail);
   const navigate = useNavigate();
   const { player: playerUuid } = queryParams;
+  const [violenceOpen, setViolenceOpen] = useState(false);
+  const [violenceNote, setViolenceNote] = useState("");
+  const [revokeAwardVotes, setRevokeAwardVotes] = useState(false);
+  const [resetPoint, setResetPoint] = useState(false);
+  const [resetCoin, setResetCoin] = useState(false);
+  const [savingViolence, setSavingViolence] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [passwordBusy, setPasswordBusy] = useState(false);
+  const passwordCheck = updateAccessPayloadSchema.shape.password.safeParse(newPassword);
+
+  const adminPasswordAction = async (action: "set" | "email") => {
+    if (action === "set" && !passwordCheck.success) return;
+    setPasswordBusy(true);
+    try {
+      await createAxiosInstance().post(`/player/${playerUuid}/admin-password`, action === "set" ? { action, password: newPassword } : { action });
+      setPasswordOpen(false);
+      setNewPassword("");
+      message.success(action === "set" ? "Password updated." : "Password reset email sent.");
+    } catch (error: any) { message.error(error?.message || "Password action failed."); }
+    finally { setPasswordBusy(false); }
+  };
+
+  const saveViolence = async () => {
+    if (!violenceNote.trim()) { message.error("Enter a violence note."); return; }
+    setSavingViolence(true);
+    try {
+      await createAxiosInstance().post(`/player/${playerUuid}/violence`, { note: violenceNote.trim(), revokeAwardVotes, resetPoint, resetCoin });
+      setViolenceOpen(false);
+      await queryClient.invalidateQueries();
+      message.success("Player marked for rules violation.");
+    } catch { message.error("Could not update player."); }
+    finally { setSavingViolence(false); }
+  };
 
   // Fetch player details
   const { data: playerData, isLoading: playerLoading } = PlayerHomeApiHooks.useGetPlayersDetail({
@@ -81,6 +118,8 @@ export const PlayerDetail: React.FC<PlayerDetailProps> = () => {
               <h1 className="text-2xl font-bold text-gray-800">Player Details</h1>
             </div>
             <div className="flex gap-2">
+              <Button variant="outline-primary" onClick={() => { setNewPassword(""); setPasswordOpen(true); }}>Reset password</Button>
+              <Button variant="danger" onClick={() => { setViolenceNote(player.violence_note || ""); setViolenceOpen(true); }}>Mark as violence</Button>
               <Button
                 variant="outline-primary"
                 onClick={() => window.open(`/players/${player.uuid}`, '_blank')}
@@ -100,6 +139,7 @@ export const PlayerDetail: React.FC<PlayerDetailProps> = () => {
         </div>
 
         {/* Personal Information */}
+        {player.violence_note && <div className="col-span-12 rounded-lg bg-red-50 p-4 text-red-800"><strong>Rules violation:</strong> {player.violence_note}</div>}
         <div className="col-span-12 lg:col-span-6">
           <div className="bg-white rounded-lg shadow-lg p-6">
             <div className="flex items-center mb-6">
@@ -352,6 +392,19 @@ export const PlayerDetail: React.FC<PlayerDetailProps> = () => {
           </div>
         </div>
       </div>
+      <Modal title="Mark player for rules violation" open={violenceOpen} onCancel={() => setViolenceOpen(false)} onOk={saveViolence} okText="Apply" confirmLoading={savingViolence}>
+        <div className="space-y-3 py-3">
+          <Input.TextArea rows={4} maxLength={2000} showCount placeholder="Describe the violation" value={violenceNote} onChange={event => setViolenceNote(event.target.value)} />
+          <div><Checkbox checked={revokeAwardVotes} onChange={event => setRevokeAwardVotes(event.target.checked)}>Revoke award votes</Checkbox></div>
+          <div><Checkbox checked={resetPoint} onChange={event => setResetPoint(event.target.checked)}>Reset 75 point to 0</Checkbox></div>
+          <div><Checkbox checked={resetCoin} onChange={event => setResetCoin(event.target.checked)}>Reset 75 coin to 0</Checkbox></div>
+        </div>
+      </Modal>
+      <Modal title={`Reset password for ${player.name}`} open={passwordOpen} onCancel={() => setPasswordOpen(false)} footer={<div className="flex items-center justify-between gap-2"><Button disabled={passwordBusy || !player.email} onClick={() => adminPasswordAction("email")}>Send email to reset password</Button><div className="flex gap-2"><Button disabled={passwordBusy} onClick={() => setPasswordOpen(false)}>Cancel</Button><Button variant="primary" disabled={passwordBusy || !passwordCheck.success} onClick={() => adminPasswordAction("set")}>Set Password</Button></div></div>}>
+        <Input.Password autoComplete="new-password" placeholder="New password" value={newPassword} onChange={event => setNewPassword(event.target.value)} />
+        <p className="mt-2 text-xs text-gray-500">8–32 characters with uppercase, lowercase, and a number.</p>
+        {newPassword && !passwordCheck.success && <p className="mt-1 text-xs text-red-600">{passwordCheck.error.issues[0].message}</p>}
+      </Modal>
     </LayoutWrapper>
   );
 };

@@ -323,7 +323,7 @@ function Players() {
             columns={tableColumnsAntd}
             rowKey={(d) => d.uuid || ""}
             // className="bg-slate-300"
-            rowClassName={() => styles.customTableRow}
+            rowClassName={(record) => record.violence_note ? `${styles.customTableRow} ${styles.violenceRow}` : styles.customTableRow}
             className={styles.customTableStyle}
             pagination={{
               total: data?.totalRecords,

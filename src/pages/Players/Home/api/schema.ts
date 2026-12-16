@@ -61,6 +61,7 @@ export const playersSchema = z.object({
   league: playerLeagueSchema.nullish(),
   league_id: z.number().nullish(),
   point: z.number().optional(),
+  violence_note: z.string().nullish().optional(),
   isReferee: z.boolean().default(false),
   createdAt: z.string().datetime().nullish(),
   updatedAt: z.string().datetime().nullish(),
