@@ -4,12 +4,13 @@ import { createAxiosInstance } from "@/utils/axios";
 import { paths } from "@/router/paths";
 import { awardingIcons, awardingSeparator, dummyLegendPlayers } from "@/utils/faker";
 import { imageResizerDimension } from "@/utils/helper";
-import { Empty, Spin } from "antd";
+import { Empty, Modal, Spin } from "antd";
 import { Fragment, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useNavigate } from "react-router-dom";
 import { useRouteParams } from "typesafe-routes/react-router";
 
 type Nominee = { uuid: string; title: string; cover_image?: string; voteCount?: number; enabled: boolean };
+type Voter = { uuid: string; name: string; media_url?: string | null };
 
 const previewImageUrl = (url: string, height = 320): string => {
   const resizedUrl = imageResizerDimension(url, height, "h");
@@ -143,6 +144,22 @@ export default function AwardSummary() {
   const [exiting, setExiting] = useState(false);
   const [revealed, setRevealed] = useState(false);
   const [backgroundFlash, setBackgroundFlash] = useState<{ icon: string; x: number; y: number; size: number; id: number } | null>(null);
+  const [voterNominee, setVoterNominee] = useState<Nominee | null>(null);
+  const [voters, setVoters] = useState<Voter[]>([]);
+  const [votersLoading, setVotersLoading] = useState(false);
+  const [votersError, setVotersError] = useState("");
+
+  const openVoters = async (categoryUuid: string, nominee: Nominee) => {
+    setVoterNominee(nominee);
+    setVoters([]);
+    setVotersError("");
+    setVotersLoading(true);
+    try {
+      const result = await api.get(`/awards/${categoryUuid}/nominees/${nominee.uuid}/voters`);
+      setVoters(result.data?.data || []);
+    } catch { setVotersError("Could not load voters."); }
+    finally { setVotersLoading(false); }
+  };
 
   useEffect(() => {
     if (!preview || !awardingIcons.length) return;
@@ -211,9 +228,12 @@ export default function AwardSummary() {
     {loading ? <div className="flex justify-center py-20"><Spin size="large" /></div> : error ? <div className="box mt-6 p-6 text-danger">{error}</div> : !results.length ? <div className="box mt-6 p-10"><Empty description="No categories in this season" /></div> :
       <div className="mt-6 space-y-5">{results.map(({ category, nominees, total, winner }) => <section key={category.uuid} className="box overflow-hidden p-5">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4"><div><h2 className="text-lg font-semibold">{category.title}</h2><p className="text-sm text-slate-500">{total} {total === 1 ? "vote" : "votes"} · {nominees.length} {nominees.length === 1 ? "nominee" : "nominees"}{total > 0 && !winner ? " · Tie for first place" : ""}</p></div><Button variant="primary" disabled={!winner} onClick={() => { if (winner) { setPreview({ category, nominees, winner }); setPlay(value => value + 1); } }}><Lucide icon="Play" className="mr-2 h-4 w-4" />Preview winner</Button></div>
-        {nominees.length ? <div className="mt-4 space-y-3">{nominees.map((nominee, index) => <div key={nominee.uuid} className="flex items-center gap-4"><span className="w-6 text-center text-sm font-semibold text-slate-500">{index + 1}</span>{nominee.cover_image ? <img src={previewImageUrl(nominee.cover_image, 96)} alt="" className="h-12 w-12 rounded-lg object-cover" /> : <div className="h-12 w-12 rounded-lg bg-slate-100" />}<div className="min-w-0 flex-1"><div className="flex justify-between gap-3 text-sm"><span className="truncate font-medium">{nominee.title}</span><span className="shrink-0 font-semibold">{count(nominee)} {count(nominee) === 1 ? "vote" : "votes"} <span className="font-normal text-slate-500">({total ? Math.round(count(nominee) / total * 100) : 0}%)</span></span></div><div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-primary" style={{ width: `${total ? count(nominee) / total * 100 : 0}%` }} /></div></div></div>)}</div> : <p className="py-6 text-center text-sm text-slate-500">No nominees yet.</p>}
+        {nominees.length ? <div className="mt-4 space-y-3">{nominees.map((nominee, index) => <button type="button" key={nominee.uuid} onClick={() => openVoters(category.uuid, nominee)} className="block w-full rounded-lg text-left transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-primary/40"><div className="flex items-center gap-4 p-2"><span className="w-6 text-center text-sm font-semibold text-slate-500">{index + 1}</span>{nominee.cover_image ? <img src={previewImageUrl(nominee.cover_image, 96)} alt="" className="h-12 w-12 rounded-lg object-cover" /> : <div className="h-12 w-12 rounded-lg bg-slate-100" />}<div className="min-w-0 flex-1"><div className="flex justify-between gap-3 text-sm"><span className="truncate font-medium">{nominee.title}</span><span className="shrink-0 font-semibold">{count(nominee)} {count(nominee) === 1 ? "vote" : "votes"} <span className="font-normal text-slate-500">({total ? Math.round(count(nominee) / total * 100) : 0}%)</span></span></div><div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-primary" style={{ width: `${total ? count(nominee) / total * 100 : 0}%` }} /></div></div></div></button>)}</div> : <p className="py-6 text-center text-sm text-slate-500">No nominees yet.</p>}
       </section>)}</div>}
 
+    <Modal open={!!voterNominee} title={voterNominee ? `Voters for ${voterNominee.title}` : "Voters"} footer={null} onCancel={() => setVoterNominee(null)}>
+      {votersLoading ? <div className="flex justify-center py-8"><Spin /></div> : votersError ? <p className="py-6 text-center text-danger">{votersError}</p> : voters.length ? <div className="max-h-[55vh] space-y-2 overflow-y-auto">{voters.map(voter => <div key={voter.uuid} className="flex h-8 items-center gap-2 overflow-hidden rounded-lg border border-slate-100"><div className="h-8 w-8 shrink-0 bg-slate-100">{voter.media_url ? <img src={previewImageUrl(voter.media_url, 96)} alt="" className="h-full w-full object-cover" onError={event => { event.currentTarget.style.visibility = "hidden"; }} /> : null}</div><p className="px-2 font-medium">{voter.name}</p></div>)}</div> : <p className="py-6 text-center text-slate-500">No voters yet.</p>}
+    </Modal>
     {preview && <div role="dialog" aria-modal="true" aria-label={`Winner preview for ${preview.category.title}`} className="fixed inset-0 z-[100] select-none overflow-hidden bg-[#a60705] text-white" style={{ userSelect: "none", WebkitUserSelect: "none" }}>
       <style>{`@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&display=swap');@keyframes awardReveal{0%{opacity:0;transform:translateY(45px) scale(.8);filter:blur(12px)}65%{opacity:1;filter:blur(0)}100%{opacity:1;transform:translateY(0) scale(1)}}@keyframes awardGlow{50%{transform:scale(1.12);opacity:.7}}@keyframes awardFall{0%{transform:translateY(-12vh) rotate(0);opacity:0}10%{opacity:1}100%{transform:translateY(110vh) rotate(720deg);opacity:0}}@keyframes awardBubble{0%,100%{transform:translateY(5px) scale(.82)}50%{transform:translateY(-10px) scale(1.12)}}@keyframes awardBend{0%,100%{transform:rotate(-5deg) skewX(-6deg) scale(.96,1.04);border-radius:46% 54% 55% 45%;background-color:#080808;box-shadow:inset 9px -12px 22px #52130e}50%{transform:rotate(5deg) skewX(6deg) scale(1.04,.96);border-radius:55% 45% 46% 54%;background-color:#17100f;box-shadow:inset -10px 12px 26px #b52a21}}@keyframes awardDrift{0%,100%{transform:translate(0,0)}25%{transform:translate(var(--drift-x),var(--drift-up))}50%{transform:translate(var(--drift-left),var(--drift-y))}75%{transform:translate(var(--drift-left),var(--drift-up))}}@keyframes awardBurst{0%{opacity:0;transform:translate(-50%,-50%) scale(.2) rotate(0)}15%{opacity:1}75%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--burst-x)),calc(-50% + var(--burst-y))) scale(1) rotate(var(--burst-rotate))}}@media(prefers-reduced-motion:reduce){.award-animated{animation:none!important}}`}</style>
       <style>{`@keyframes awardIconsScroll{to{transform:translateX(-50%)}}@keyframes awardIconsScrollRight{from{transform:translateX(-50%)}to{transform:translateX(0)}}@keyframes awardIconStorm{0%,77%,86%,100%{transform:translateY(0);filter:brightness(1);opacity:1;clip-path:inset(0)}78%{transform:translateY(var(--glitch-up));filter:brightness(2.3);clip-path:inset(0 0 55% 0)}79%{transform:translateY(var(--glitch-down));filter:brightness(.65);opacity:.65;clip-path:inset(45% 0 0 0)}80%{transform:translateY(0);filter:brightness(1.6);opacity:1;clip-path:inset(0)}81%{transform:translateY(var(--glitch-up));filter:brightness(2.6);opacity:1;clip-path:inset(15% 0 40% 0)}82%{transform:translateY(var(--glitch-down));filter:brightness(.8);opacity:.5;clip-path:inset(0)}83%{transform:translateY(var(--glitch-up));filter:brightness(2.2);opacity:1;clip-path:inset(55% 0 0 0)}84%{transform:translateY(0);filter:brightness(1);opacity:1;clip-path:inset(0)}}`}</style>
