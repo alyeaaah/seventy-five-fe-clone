@@ -10,6 +10,12 @@ import { useNavigate } from "react-router-dom";
 import { useRouteParams } from "typesafe-routes/react-router";
 
 type Nominee = { uuid: string; title: string; cover_image?: string; voteCount?: number; enabled: boolean };
+
+const previewImageUrl = (url: string, height = 320): string => {
+  const resizedUrl = imageResizerDimension(url, height, "h");
+  if (!/\.hei[cf](?:[?#]|$)/i.test(url)) return resizedUrl;
+  return resizedUrl.replace(/(\/image\/upload\/)/, "$1f_jpg/");
+};
 type Category = { uuid: string; title: string; season_uuid: string | null; nominees?: Nominee[] };
 type Season = { uuid: string; title: string; award_date: string };
 
@@ -109,8 +115,8 @@ function NomineeBubbleGrid({ nominees }: { nominees: Nominee[] }) {
         const arcId = `award-nominee-arc-${nominee?.uuid || slotIndex}`;
         return <div key={slotIndex} className="award-animated flex aspect-square shrink-0 items-center justify-center" style={{ width: `${100 / columns}%`, "--drift-x": `${8 + seed % 10}px`, "--drift-y": `${6 + seed % 9}px`, "--drift-left": `${-(8 + seed % 10)}px`, "--drift-up": `${-(6 + seed % 9)}px`, animation: `awardDrift ${7 + seed % 5 * .7}s ease-in-out ${slotIndex * -.47}s infinite` } as CSSProperties}>
           <div aria-hidden={!nominee} className="award-animated relative flex aspect-square items-end justify-center overflow-hidden rounded-full bg-[#474243]" style={{ width: `${size}%`, backgroundColor: nominee ? undefined : "#0b0b0b", opacity: nominee ? 1 : .7, animation: `${nominee ? "awardBubble" : "awardBend"} ${5.2 + seed % 5 * .55}s ease-in-out ${slotIndex * -.38}s infinite` }}>
-            {nominee?.cover_image && <img src={imageResizerDimension(nominee.cover_image, 320, "h")} alt="" className="absolute inset-0 h-full w-full object-cover" />}
-            {!nominee && dummyImages[slotIndex] && <img src={imageResizerDimension(dummyImages[slotIndex], 320, "h")} alt="" draggable={false} className="absolute inset-0 h-full w-full object-cover" />}
+            {nominee?.cover_image && <img src={previewImageUrl(nominee.cover_image)} alt="" className="absolute inset-0 h-full w-full object-cover" />}
+            {!nominee && dummyImages[slotIndex] && <img src={previewImageUrl(dummyImages[slotIndex])} alt="" draggable={false} className="absolute inset-0 h-full w-full object-cover" />}
             {nominee && <svg viewBox="0 0 100 100" aria-label={nominee.title} className="pointer-events-none absolute inset-0 z-10 h-full w-full">
               <defs><path id={arcId} d="M 8.15 36.4 A 44 44 0 1 0 91.85 36.4" /></defs>
               <text fill="white" stroke="#171717" strokeWidth="2.2" paintOrder="stroke" fontSize="9" fontWeight="700" letterSpacing=".7" textAnchor="middle" textLength={Math.min(155, nominee.title.length * 5.5)} lengthAdjust="spacingAndGlyphs">
@@ -205,7 +211,7 @@ export default function AwardSummary() {
     {loading ? <div className="flex justify-center py-20"><Spin size="large" /></div> : error ? <div className="box mt-6 p-6 text-danger">{error}</div> : !results.length ? <div className="box mt-6 p-10"><Empty description="No categories in this season" /></div> :
       <div className="mt-6 space-y-5">{results.map(({ category, nominees, total, winner }) => <section key={category.uuid} className="box overflow-hidden p-5">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4"><div><h2 className="text-lg font-semibold">{category.title}</h2><p className="text-sm text-slate-500">{total} {total === 1 ? "vote" : "votes"} · {nominees.length} {nominees.length === 1 ? "nominee" : "nominees"}{total > 0 && !winner ? " · Tie for first place" : ""}</p></div><Button variant="primary" disabled={!winner} onClick={() => { if (winner) { setPreview({ category, nominees, winner }); setPlay(value => value + 1); } }}><Lucide icon="Play" className="mr-2 h-4 w-4" />Preview winner</Button></div>
-        {nominees.length ? <div className="mt-4 space-y-3">{nominees.map((nominee, index) => <div key={nominee.uuid} className="flex items-center gap-4"><span className="w-6 text-center text-sm font-semibold text-slate-500">{index + 1}</span>{nominee.cover_image ? <img src={nominee.cover_image} alt="" className="h-12 w-12 rounded-lg object-cover" /> : <div className="h-12 w-12 rounded-lg bg-slate-100" />}<div className="min-w-0 flex-1"><div className="flex justify-between gap-3 text-sm"><span className="truncate font-medium">{nominee.title}</span><span className="shrink-0 font-semibold">{count(nominee)} {count(nominee) === 1 ? "vote" : "votes"} <span className="font-normal text-slate-500">({total ? Math.round(count(nominee) / total * 100) : 0}%)</span></span></div><div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-primary" style={{ width: `${total ? count(nominee) / total * 100 : 0}%` }} /></div></div></div>)}</div> : <p className="py-6 text-center text-sm text-slate-500">No nominees yet.</p>}
+        {nominees.length ? <div className="mt-4 space-y-3">{nominees.map((nominee, index) => <div key={nominee.uuid} className="flex items-center gap-4"><span className="w-6 text-center text-sm font-semibold text-slate-500">{index + 1}</span>{nominee.cover_image ? <img src={previewImageUrl(nominee.cover_image, 96)} alt="" className="h-12 w-12 rounded-lg object-cover" /> : <div className="h-12 w-12 rounded-lg bg-slate-100" />}<div className="min-w-0 flex-1"><div className="flex justify-between gap-3 text-sm"><span className="truncate font-medium">{nominee.title}</span><span className="shrink-0 font-semibold">{count(nominee)} {count(nominee) === 1 ? "vote" : "votes"} <span className="font-normal text-slate-500">({total ? Math.round(count(nominee) / total * 100) : 0}%)</span></span></div><div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-primary" style={{ width: `${total ? count(nominee) / total * 100 : 0}%` }} /></div></div></div>)}</div> : <p className="py-6 text-center text-sm text-slate-500">No nominees yet.</p>}
       </section>)}</div>}
 
     {preview && <div role="dialog" aria-modal="true" aria-label={`Winner preview for ${preview.category.title}`} className="fixed inset-0 z-[100] select-none overflow-hidden bg-[#a60705] text-white" style={{ userSelect: "none", WebkitUserSelect: "none" }}>
@@ -252,7 +258,7 @@ export default function AwardSummary() {
             const distance = 145 + (index % 4) * 32;
             const kind = index % 3;
             return <span key={index} className={`award-animated absolute left-1/2 top-1/2 ${kind === 2 ? "h-3 w-2 rounded-sm" : "text-2xl sm:text-3xl"}`} style={{ "--burst-x": `${Math.cos(angle) * distance}px`, "--burst-y": `${Math.sin(angle) * distance}px`, "--burst-rotate": `${(index % 2 ? 1 : -1) * (360 + index * 13)}deg`, backgroundColor: kind === 2 ? (index % 2 ? "#D75055" : "#B4FB7C") : undefined, animation: `awardBurst ${1.7 + index % 4 * .2}s ease-out ${index % 5 * .045}s both` } as CSSProperties}>{kind === 0 ? "🎾" : kind === 1 ? "❄️" : null}</span>;
-          })}</div>{preview.winner.cover_image ? <img src={preview.winner.cover_image} alt="" className="relative z-10 h-full w-full rounded-full border-4 border-[#B4FB7C] object-cover shadow-[0_0_60px_#B4FB7C70]" /> : <div className="relative z-10 h-full w-full rounded-full border-4 border-[#B4FB7C] bg-[#474243]" />}</div><h3 className="relative z-10 mt-7 text-4xl font-bold text-[#B4FB7C] sm:text-7xl">{preview.winner.title}</h3></div>}
+          })}</div>{preview.winner.cover_image ? <img src={previewImageUrl(preview.winner.cover_image, 640)} alt="" className="relative z-10 h-full w-full rounded-full border-4 border-[#B4FB7C] object-cover shadow-[0_0_60px_#B4FB7C70]" /> : <div className="relative z-10 h-full w-full rounded-full border-4 border-[#B4FB7C] bg-[#474243]" />}</div><h3 className="relative z-10 mt-7 text-4xl font-bold text-[#B4FB7C] sm:text-7xl">{preview.winner.title}</h3></div>}
       </div>
       <div className="absolute right-5 top-5 z-20 flex gap-2"><button className="rounded-lg bg-white/10 px-4 py-2 hover:bg-white/20" onClick={() => setPlay(value => value + 1)}>Replay</button><button className="rounded-lg bg-white/10 px-4 py-2 hover:bg-white/20" onClick={() => setPreview(null)}>Close</button></div>
     </div>}
