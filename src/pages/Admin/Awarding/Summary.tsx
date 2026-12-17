@@ -146,6 +146,7 @@ export default function AwardSummary() {
   const [paperSplashCount, setPaperSplashCount] = useState(0);
   const [backgroundFlash, setBackgroundFlash] = useState<{ icon: string; x: number; y: number; size: number; id: number } | null>(null);
   const [voterNominee, setVoterNominee] = useState<Nominee | null>(null);
+  const [selectedVoter, setSelectedVoter] = useState<Voter | null>(null);
   const [voterCategoryUuid, setVoterCategoryUuid] = useState("");
   const [confirmRevoke, setConfirmRevoke] = useState(false);
   const [revoking, setRevoking] = useState(false);
@@ -156,6 +157,7 @@ export default function AwardSummary() {
   const openVoters = async (categoryUuid: string, nominee: Nominee) => {
     setVoterCategoryUuid(categoryUuid);
     setVoterNominee(nominee);
+    setSelectedVoter(null);
     setVoters([]);
     setVotersError("");
     setVotersLoading(true);
@@ -167,10 +169,10 @@ export default function AwardSummary() {
   };
 
   const revokeVotes = async (scope: "category" | "season") => {
-    if (!voterNominee || !voterCategoryUuid) return;
+    if (!voterNominee || !voterCategoryUuid || !selectedVoter) return;
     setRevoking(true);
     try {
-      await api.post(`/awards/${voterCategoryUuid}/nominees/${voterNominee.uuid}/revoke-votes`, { scope });
+      await api.post(`/awards/${voterCategoryUuid}/nominees/${voterNominee.uuid}/revoke-votes`, { scope, voterUuid: selectedVoter.uuid });
       const [categoriesResult, votersResult] = await Promise.all([
         api.get("/awards"),
         api.get(`/awards/${voterCategoryUuid}/nominees/${voterNominee.uuid}/voters`),
@@ -178,6 +180,7 @@ export default function AwardSummary() {
       setCategories((categoriesResult.data?.data || []).filter((item: Category) => item.season_uuid === seasonUuid));
       setVoters(votersResult.data?.data || []);
       setConfirmRevoke(false);
+      setSelectedVoter(null);
       message.success("Votes revoked.");
     } catch { message.error("Could not revoke votes."); }
     finally { setRevoking(false); }
@@ -291,10 +294,10 @@ export default function AwardSummary() {
         {nominees.length ? <div className="mt-4 space-y-3">{nominees.map((nominee, index) => <button type="button" key={nominee.uuid} onClick={() => openVoters(category.uuid, nominee)} className="block w-full rounded-lg text-left transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-primary/40"><div className="flex items-center gap-4 p-2"><span className="w-6 text-center text-sm font-semibold text-slate-500">{index + 1}</span>{nominee.cover_image ? <img src={previewImageUrl(nominee.cover_image, 96)} alt="" className="h-12 w-12 rounded-lg object-cover" /> : <div className="h-12 w-12 rounded-lg bg-slate-100" />}<div className="min-w-0 flex-1"><div className="flex justify-between gap-3 text-sm"><span className="flex min-w-0 items-center gap-2"><span className="truncate font-medium">{nominee.title}</span>{nominee.stepped_down && <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">Stepped down</span>}</span><span className="shrink-0 font-semibold">{count(nominee)} {count(nominee) === 1 ? "vote" : "votes"} <span className="font-normal text-slate-500">({total ? Math.round(count(nominee) / total * 100) : 0}%)</span></span></div><div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-primary" style={{ width: `${total ? count(nominee) / total * 100 : 0}%` }} /></div></div></div></button>)}</div> : <p className="py-6 text-center text-sm text-slate-500">No nominees yet.</p>}
       </section>)}</div>}
 
-    <Modal open={!!voterNominee} title={<div className="flex items-center justify-between gap-4"><span>{voterNominee ? `Voters for ${voterNominee.title}` : "Voters"}</span><Button onClick={() => setConfirmRevoke(true)} aria-label="Revoke votes"><Lucide icon="AlertTriangle" className="h-4 w-4 text-danger" /></Button></div>} footer={null} onCancel={() => setVoterNominee(null)}>
-      {votersLoading ? <div className="flex justify-center py-8"><Spin /></div> : votersError ? <p className="py-6 text-center text-danger">{votersError}</p> : voters.length ? <div className="max-h-[55vh] space-y-2 overflow-y-auto">{voters.map((voter, index) => <div key={`${voter.uuid}-${index}`} className={`flex h-8 items-center gap-2 overflow-hidden rounded-lg border border-slate-100 ${voter.invalid ? "opacity-50" : ""}`}><div className="h-8 w-8 shrink-0 bg-slate-100">{voter.media_url ? <img src={previewImageUrl(voter.media_url, 96)} alt="" className="h-full w-full object-cover" onError={event => { event.currentTarget.style.visibility = "hidden"; }} /> : null}</div><p className="flex-1 truncate px-2 font-medium">{voter.name}</p>{voter.invalid && <span className="mr-2 text-xs font-semibold text-danger">Invalid</span>}</div>)}</div> : <p className="py-6 text-center text-slate-500">No voters yet.</p>}
+    <Modal open={!!voterNominee} title={voterNominee ? `Voters for ${voterNominee.title}` : "Voters"} footer={null} onCancel={() => setVoterNominee(null)}>
+      {votersLoading ? <div className="flex justify-center py-8"><Spin /></div> : votersError ? <p className="py-6 text-center text-danger">{votersError}</p> : voters.length ? <div className="max-h-[55vh] space-y-2 overflow-y-auto">{voters.map((voter, index) => <div key={`${voter.uuid}-${index}`} className={`flex min-h-10 items-center gap-2 overflow-hidden rounded-lg border border-slate-100 ${voter.invalid ? "opacity-50" : ""}`}><div className="h-8 w-8 shrink-0 bg-slate-100">{voter.media_url ? <img src={previewImageUrl(voter.media_url, 96)} alt="" className="h-full w-full object-cover" onError={event => { event.currentTarget.style.visibility = "hidden"; }} /> : null}</div><p className="flex-1 truncate px-2 font-medium">{voter.name}</p>{voter.invalid && <span className="text-xs font-semibold text-danger">Invalid</span>}<Button className="mr-1" aria-label={`Report vote from ${voter.name}`} title="Report vote" onClick={() => { setSelectedVoter(voter); setConfirmRevoke(true); }}><Lucide icon="Flag" className="h-4 w-4 text-danger" /></Button></div>)}</div> : <p className="py-6 text-center text-slate-500">No voters yet.</p>}
     </Modal>
-    <Modal open={confirmRevoke} title={voterNominee ? `Action to revoke ${voterNominee.title}'s votes` : "Revoke votes"} footer={null} onCancel={() => setConfirmRevoke(false)}>
+    <Modal open={confirmRevoke} title={selectedVoter ? `Action to revoke ${selectedVoter.name}'s vote` : "Revoke vote"} footer={null} onCancel={() => { setConfirmRevoke(false); setSelectedVoter(null); }}>
       <div className="flex flex-col gap-3 pt-2"><Button disabled={revoking} onClick={() => revokeVotes("category")}>Only this category</Button><Button disabled={revoking} onClick={() => revokeVotes("season")}>All category on this award</Button><Button variant="outline-secondary" disabled={revoking} onClick={() => setConfirmRevoke(false)}>Cancel</Button></div>
     </Modal>
     {preview && <div role="dialog" aria-modal="true" aria-label={`Winner preview for ${preview.category.title}`} className="fixed inset-0 z-[100] select-none overflow-hidden bg-[#a60705] text-white" style={{ userSelect: "none", WebkitUserSelect: "none" }}>
