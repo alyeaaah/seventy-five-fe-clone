@@ -4,13 +4,13 @@ import { createAxiosInstance } from "@/utils/axios";
 import { paths } from "@/router/paths";
 import { awardingIcons, awardingSeparator, dummyLegendPlayers } from "@/utils/faker";
 import { imageResizerDimension } from "@/utils/helper";
-import { Empty, Modal, Spin } from "antd";
+import { Empty, Modal, Spin, message } from "antd";
 import { Fragment, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useNavigate } from "react-router-dom";
 import { useRouteParams } from "typesafe-routes/react-router";
 
 type Nominee = { uuid: string; title: string; cover_image?: string; voteCount?: number; enabled: boolean };
-type Voter = { uuid: string; name: string; media_url?: string | null };
+type Voter = { uuid: string; name: string; media_url?: string | null; invalid: boolean };
 
 const previewImageUrl = (url: string, height = 320): string => {
   const resizedUrl = imageResizerDimension(url, height, "h");
@@ -145,11 +145,15 @@ export default function AwardSummary() {
   const [revealed, setRevealed] = useState(false);
   const [backgroundFlash, setBackgroundFlash] = useState<{ icon: string; x: number; y: number; size: number; id: number } | null>(null);
   const [voterNominee, setVoterNominee] = useState<Nominee | null>(null);
+  const [voterCategoryUuid, setVoterCategoryUuid] = useState("");
+  const [confirmRevoke, setConfirmRevoke] = useState(false);
+  const [revoking, setRevoking] = useState(false);
   const [voters, setVoters] = useState<Voter[]>([]);
   const [votersLoading, setVotersLoading] = useState(false);
   const [votersError, setVotersError] = useState("");
 
   const openVoters = async (categoryUuid: string, nominee: Nominee) => {
+    setVoterCategoryUuid(categoryUuid);
     setVoterNominee(nominee);
     setVoters([]);
     setVotersError("");
@@ -159,6 +163,23 @@ export default function AwardSummary() {
       setVoters(result.data?.data || []);
     } catch { setVotersError("Could not load voters."); }
     finally { setVotersLoading(false); }
+  };
+
+  const revokeVotes = async (scope: "category" | "season") => {
+    if (!voterNominee || !voterCategoryUuid) return;
+    setRevoking(true);
+    try {
+      await api.post(`/awards/${voterCategoryUuid}/nominees/${voterNominee.uuid}/revoke-votes`, { scope });
+      const [categoriesResult, votersResult] = await Promise.all([
+        api.get("/awards"),
+        api.get(`/awards/${voterCategoryUuid}/nominees/${voterNominee.uuid}/voters`),
+      ]);
+      setCategories((categoriesResult.data?.data || []).filter((item: Category) => item.season_uuid === seasonUuid));
+      setVoters(votersResult.data?.data || []);
+      setConfirmRevoke(false);
+      message.success("Votes revoked.");
+    } catch { message.error("Could not revoke votes."); }
+    finally { setRevoking(false); }
   };
 
   useEffect(() => {
@@ -231,8 +252,11 @@ export default function AwardSummary() {
         {nominees.length ? <div className="mt-4 space-y-3">{nominees.map((nominee, index) => <button type="button" key={nominee.uuid} onClick={() => openVoters(category.uuid, nominee)} className="block w-full rounded-lg text-left transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-primary/40"><div className="flex items-center gap-4 p-2"><span className="w-6 text-center text-sm font-semibold text-slate-500">{index + 1}</span>{nominee.cover_image ? <img src={previewImageUrl(nominee.cover_image, 96)} alt="" className="h-12 w-12 rounded-lg object-cover" /> : <div className="h-12 w-12 rounded-lg bg-slate-100" />}<div className="min-w-0 flex-1"><div className="flex justify-between gap-3 text-sm"><span className="truncate font-medium">{nominee.title}</span><span className="shrink-0 font-semibold">{count(nominee)} {count(nominee) === 1 ? "vote" : "votes"} <span className="font-normal text-slate-500">({total ? Math.round(count(nominee) / total * 100) : 0}%)</span></span></div><div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-primary" style={{ width: `${total ? count(nominee) / total * 100 : 0}%` }} /></div></div></div></button>)}</div> : <p className="py-6 text-center text-sm text-slate-500">No nominees yet.</p>}
       </section>)}</div>}
 
-    <Modal open={!!voterNominee} title={voterNominee ? `Voters for ${voterNominee.title}` : "Voters"} footer={null} onCancel={() => setVoterNominee(null)}>
-      {votersLoading ? <div className="flex justify-center py-8"><Spin /></div> : votersError ? <p className="py-6 text-center text-danger">{votersError}</p> : voters.length ? <div className="max-h-[55vh] space-y-2 overflow-y-auto">{voters.map(voter => <div key={voter.uuid} className="flex h-8 items-center gap-2 overflow-hidden rounded-lg border border-slate-100"><div className="h-8 w-8 shrink-0 bg-slate-100">{voter.media_url ? <img src={previewImageUrl(voter.media_url, 96)} alt="" className="h-full w-full object-cover" onError={event => { event.currentTarget.style.visibility = "hidden"; }} /> : null}</div><p className="px-2 font-medium">{voter.name}</p></div>)}</div> : <p className="py-6 text-center text-slate-500">No voters yet.</p>}
+    <Modal open={!!voterNominee} title={<div className="flex items-center justify-between gap-4"><span>{voterNominee ? `Voters for ${voterNominee.title}` : "Voters"}</span><Button onClick={() => setConfirmRevoke(true)} aria-label="Revoke votes"><Lucide icon="AlertTriangle" className="h-4 w-4 text-danger" /></Button></div>} footer={null} onCancel={() => setVoterNominee(null)}>
+      {votersLoading ? <div className="flex justify-center py-8"><Spin /></div> : votersError ? <p className="py-6 text-center text-danger">{votersError}</p> : voters.length ? <div className="max-h-[55vh] space-y-2 overflow-y-auto">{voters.map((voter, index) => <div key={`${voter.uuid}-${index}`} className={`flex h-8 items-center gap-2 overflow-hidden rounded-lg border border-slate-100 ${voter.invalid ? "opacity-50" : ""}`}><div className="h-8 w-8 shrink-0 bg-slate-100">{voter.media_url ? <img src={previewImageUrl(voter.media_url, 96)} alt="" className="h-full w-full object-cover" onError={event => { event.currentTarget.style.visibility = "hidden"; }} /> : null}</div><p className="flex-1 truncate px-2 font-medium">{voter.name}</p>{voter.invalid && <span className="mr-2 text-xs font-semibold text-danger">Invalid</span>}</div>)}</div> : <p className="py-6 text-center text-slate-500">No voters yet.</p>}
+    </Modal>
+    <Modal open={confirmRevoke} title={voterNominee ? `Action to revoke ${voterNominee.title}'s votes` : "Revoke votes"} footer={null} onCancel={() => setConfirmRevoke(false)}>
+      <div className="flex flex-col gap-3 pt-2"><Button disabled={revoking} onClick={() => revokeVotes("category")}>Only this category</Button><Button disabled={revoking} onClick={() => revokeVotes("season")}>All category on this award</Button><Button variant="outline-secondary" disabled={revoking} onClick={() => setConfirmRevoke(false)}>Cancel</Button></div>
     </Modal>
     {preview && <div role="dialog" aria-modal="true" aria-label={`Winner preview for ${preview.category.title}`} className="fixed inset-0 z-[100] select-none overflow-hidden bg-[#a60705] text-white" style={{ userSelect: "none", WebkitUserSelect: "none" }}>
       <style>{`@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&display=swap');@keyframes awardReveal{0%{opacity:0;transform:translateY(45px) scale(.8);filter:blur(12px)}65%{opacity:1;filter:blur(0)}100%{opacity:1;transform:translateY(0) scale(1)}}@keyframes awardGlow{50%{transform:scale(1.12);opacity:.7}}@keyframes awardFall{0%{transform:translateY(-12vh) rotate(0);opacity:0}10%{opacity:1}100%{transform:translateY(110vh) rotate(720deg);opacity:0}}@keyframes awardBubble{0%,100%{transform:translateY(5px) scale(.82)}50%{transform:translateY(-10px) scale(1.12)}}@keyframes awardBend{0%,100%{transform:rotate(-5deg) skewX(-6deg) scale(.96,1.04);border-radius:46% 54% 55% 45%;background-color:#080808;box-shadow:inset 9px -12px 22px #52130e}50%{transform:rotate(5deg) skewX(6deg) scale(1.04,.96);border-radius:55% 45% 46% 54%;background-color:#17100f;box-shadow:inset -10px 12px 26px #b52a21}}@keyframes awardDrift{0%,100%{transform:translate(0,0)}25%{transform:translate(var(--drift-x),var(--drift-up))}50%{transform:translate(var(--drift-left),var(--drift-y))}75%{transform:translate(var(--drift-left),var(--drift-up))}}@keyframes awardBurst{0%{opacity:0;transform:translate(-50%,-50%) scale(.2) rotate(0)}15%{opacity:1}75%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--burst-x)),calc(-50% + var(--burst-y))) scale(1) rotate(var(--burst-rotate))}}@media(prefers-reduced-motion:reduce){.award-animated{animation:none!important}}`}</style>
