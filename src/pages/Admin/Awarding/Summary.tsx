@@ -120,7 +120,7 @@ function NomineeBubbleGrid({ nominees }: { nominees: Nominee[] }) {
             {!nominee && dummyImages[slotIndex] && <img src={previewImageUrl(dummyImages[slotIndex])} alt="" draggable={false} className="absolute inset-0 h-full w-full object-cover" />}
             {nominee && <svg viewBox="0 0 100 100" aria-label={nominee.title} className="pointer-events-none absolute inset-0 z-10 h-full w-full">
               <defs><path id={arcId} d="M 8.15 36.4 A 44 44 0 1 0 91.85 36.4" /></defs>
-              <text fill="white" stroke="#171717" strokeWidth="2.2" paintOrder="stroke" fontSize="9" fontWeight="700" letterSpacing=".7" textAnchor="middle" textLength={Math.min(155, nominee.title.length * 5.5)} lengthAdjust="spacingAndGlyphs">
+              <text fill="#9CFE4C" stroke="#171717" strokeWidth="2.2" paintOrder="stroke" fontFamily="Krungthep" fontSize="9" fontWeight="700" letterSpacing=".7" textAnchor="middle" textLength={Math.min(155, nominee.title.length * 5.5)} lengthAdjust="spacingAndGlyphs">
                 <textPath href={`#${arcId}`} startOffset="50%">{nominee.title.toUpperCase()}</textPath>
               </text>
             </svg>}
@@ -143,6 +143,7 @@ export default function AwardSummary() {
   const [readyToReveal, setReadyToReveal] = useState(false);
   const [exiting, setExiting] = useState(false);
   const [revealed, setRevealed] = useState(false);
+  const [paperSplashCount, setPaperSplashCount] = useState(0);
   const [backgroundFlash, setBackgroundFlash] = useState<{ icon: string; x: number; y: number; size: number; id: number } | null>(null);
   const [voterNominee, setVoterNominee] = useState<Nominee | null>(null);
   const [voterCategoryUuid, setVoterCategoryUuid] = useState("");
@@ -213,13 +214,6 @@ export default function AwardSummary() {
 
   useEffect(() => {
     if (!preview) return;
-    const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") setPreview(null); };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [preview]);
-
-  useEffect(() => {
-    if (!preview) return;
     setReadyToReveal(false);
     setExiting(false);
     setRevealed(false);
@@ -233,6 +227,19 @@ export default function AwardSummary() {
     return () => window.clearTimeout(timeout);
   }, [exiting, preview]);
 
+  useEffect(() => {
+    if (!revealed) { setPaperSplashCount(0); return; }
+    const startedAt = Date.now();
+    let timeout = 0;
+    const splash = () => {
+      if (Date.now() - startedAt >= 10000) return;
+      setPaperSplashCount(count => count + 1);
+      timeout = window.setTimeout(splash, 220 + Math.random() * 320);
+    };
+    splash();
+    return () => window.clearTimeout(timeout);
+  }, [revealed, preview, play]);
+
   const results = useMemo(() => categories.map(category => {
     const nominees = [...(category.nominees || [])].sort((a, b) => count(b) - count(a) || a.title.localeCompare(b.title));
     const total = nominees.reduce((sum, nominee) => sum + count(nominee), 0);
@@ -240,6 +247,37 @@ export default function AwardSummary() {
     const winner = eligible.length && count(eligible[0]) > 0 && (eligible.length === 1 || count(eligible[0]) > count(eligible[1])) ? eligible[0] : null;
     return { category, nominees, total, winner };
   }), [categories]);
+
+  useEffect(() => {
+    if (!preview) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setPreview(null);
+        return;
+      }
+      if (!["ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown"].includes(event.key)) return;
+      event.preventDefault();
+      if (event.key === "ArrowUp") {
+        if (!revealed && !exiting) setExiting(true);
+        return;
+      }
+      if (event.key === "ArrowDown") {
+        setPlay(value => value + 1);
+        return;
+      }
+      const available = results.filter(item => item.winner);
+      const currentIndex = available.findIndex(item => item.category.uuid === preview.category.uuid);
+      if (currentIndex < 0 || available.length < 2) return;
+      const offset = event.key === "ArrowRight" ? 1 : -1;
+      const next = available[currentIndex + offset];
+      if (next?.winner) {
+        setPreview({ category: next.category, nominees: next.nominees, winner: next.winner });
+        setPlay(value => value + 1);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [preview, results, revealed, exiting]);
 
   return <div className="mt-8 pb-12">
     <div className="flex flex-wrap items-start justify-between gap-4">
@@ -260,7 +298,7 @@ export default function AwardSummary() {
       <div className="flex flex-col gap-3 pt-2"><Button disabled={revoking} onClick={() => revokeVotes("category")}>Only this category</Button><Button disabled={revoking} onClick={() => revokeVotes("season")}>All category on this award</Button><Button variant="outline-secondary" disabled={revoking} onClick={() => setConfirmRevoke(false)}>Cancel</Button></div>
     </Modal>
     {preview && <div role="dialog" aria-modal="true" aria-label={`Winner preview for ${preview.category.title}`} className="fixed inset-0 z-[100] select-none overflow-hidden bg-[#a60705] text-white" style={{ userSelect: "none", WebkitUserSelect: "none" }}>
-      <style>{`@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&display=swap');@keyframes awardReveal{0%{opacity:0;transform:translateY(45px) scale(.8);filter:blur(12px)}65%{opacity:1;filter:blur(0)}100%{opacity:1;transform:translateY(0) scale(1)}}@keyframes awardGlow{50%{transform:scale(1.12);opacity:.7}}@keyframes awardFall{0%{transform:translateY(-12vh) rotate(0);opacity:0}10%{opacity:1}100%{transform:translateY(110vh) rotate(720deg);opacity:0}}@keyframes awardBubble{0%,100%{transform:translateY(5px) scale(.82)}50%{transform:translateY(-10px) scale(1.12)}}@keyframes awardBend{0%,100%{transform:rotate(-5deg) skewX(-6deg) scale(.96,1.04);border-radius:46% 54% 55% 45%;background-color:#080808;box-shadow:inset 9px -12px 22px #52130e}50%{transform:rotate(5deg) skewX(6deg) scale(1.04,.96);border-radius:55% 45% 46% 54%;background-color:#17100f;box-shadow:inset -10px 12px 26px #b52a21}}@keyframes awardDrift{0%,100%{transform:translate(0,0)}25%{transform:translate(var(--drift-x),var(--drift-up))}50%{transform:translate(var(--drift-left),var(--drift-y))}75%{transform:translate(var(--drift-left),var(--drift-up))}}@keyframes awardBurst{0%{opacity:0;transform:translate(-50%,-50%) scale(.2) rotate(0)}15%{opacity:1}75%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--burst-x)),calc(-50% + var(--burst-y))) scale(1) rotate(var(--burst-rotate))}}@media(prefers-reduced-motion:reduce){.award-animated{animation:none!important}}`}</style>
+      <style>{`@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&display=swap');@keyframes awardReveal{0%{opacity:0;transform:translateY(45px) scale(.8);filter:blur(12px)}65%{opacity:1;filter:blur(0)}100%{opacity:1;transform:translateY(0) scale(1)}}@keyframes awardWinnerTag{0%{opacity:0;transform:rotate(-12deg) scale(.3)}70%{opacity:1;transform:rotate(2deg) scale(1.65)}100%{opacity:1;transform:rotate(-2deg) scale(1.5)}}@keyframes awardGlow{50%{transform:scale(1.12);opacity:.7}}@keyframes awardFall{0%{transform:translateY(-12vh) rotate(0);opacity:0}10%{opacity:1}100%{transform:translateY(110vh) rotate(720deg);opacity:0}}@keyframes awardPaperSplash{0%{opacity:0;transform:translate(-50%,-50%) scale(.2) rotate(0)}12%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--paper-x)),calc(-50% + var(--paper-y))) scale(1) rotate(var(--paper-rotate))}}@keyframes awardBubble{0%,100%{transform:translateY(5px) scale(.82)}50%{transform:translateY(-10px) scale(1.12)}}@keyframes awardBend{0%,100%{transform:rotate(-5deg) skewX(-6deg) scale(.96,1.04);border-radius:46% 54% 55% 45%;background-color:#080808;box-shadow:inset 9px -12px 22px #52130e}50%{transform:rotate(5deg) skewX(6deg) scale(1.04,.96);border-radius:55% 45% 46% 54%;background-color:#17100f;box-shadow:inset -10px 12px 26px #b52a21}}@keyframes awardDrift{0%,100%{transform:translate(0,0)}25%{transform:translate(var(--drift-x),var(--drift-up))}50%{transform:translate(var(--drift-left),var(--drift-y))}75%{transform:translate(var(--drift-left),var(--drift-up))}}@keyframes awardBurst{0%{opacity:0;transform:translate(-50%,-50%) scale(.2) rotate(0)}15%{opacity:1}75%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--burst-x)),calc(-50% + var(--burst-y))) scale(1.7) rotate(var(--burst-rotate))}}@media(prefers-reduced-motion:reduce){.award-animated{animation:none!important}}`}</style>
       <style>{`@keyframes awardIconsScroll{to{transform:translateX(-50%)}}@keyframes awardIconsScrollRight{from{transform:translateX(-50%)}to{transform:translateX(0)}}@keyframes awardIconStorm{0%,77%,86%,100%{transform:translateY(0);filter:brightness(1);opacity:1;clip-path:inset(0)}78%{transform:translateY(var(--glitch-up));filter:brightness(2.3);clip-path:inset(0 0 55% 0)}79%{transform:translateY(var(--glitch-down));filter:brightness(.65);opacity:.65;clip-path:inset(45% 0 0 0)}80%{transform:translateY(0);filter:brightness(1.6);opacity:1;clip-path:inset(0)}81%{transform:translateY(var(--glitch-up));filter:brightness(2.6);opacity:1;clip-path:inset(15% 0 40% 0)}82%{transform:translateY(var(--glitch-down));filter:brightness(.8);opacity:.5;clip-path:inset(0)}83%{transform:translateY(var(--glitch-up));filter:brightness(2.2);opacity:1;clip-path:inset(55% 0 0 0)}84%{transform:translateY(0);filter:brightness(1);opacity:1;clip-path:inset(0)}}`}</style>
       <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ backgroundImage: `url("${import.meta.env.BASE_URL}award-red-gravel.svg")`, backgroundRepeat: "repeat", backgroundSize: "128px 128px" }} />
       <FilmScratches />
@@ -268,6 +306,13 @@ export default function AwardSummary() {
       <AnalogDamage />
       <style>{`@keyframes awardFlashCutoff{0%,99.9%{visibility:visible}100%{visibility:hidden}}`}</style>
       {backgroundFlash && <img key={backgroundFlash.id} src={backgroundFlash.icon} alt="" aria-hidden="true" draggable={false} className="pointer-events-none absolute z-0 object-contain opacity-50 brightness-0" style={{ left: `${backgroundFlash.x}%`, top: `${backgroundFlash.y}%`, width: `${backgroundFlash.size}vh`, height: `${backgroundFlash.size}vh`, transform: "translate(-50%, -50%)", animation: "awardFlashCutoff 80ms linear forwards" }} />}
+      {revealed && <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[5] overflow-hidden">{Array.from({ length: paperSplashCount }, (_, burstIndex) => Array.from({ length: 22 }, (_, index) => {
+        const seed = (burstIndex * 97 + index * 53) % 997;
+        const angle = (index / 22 + burstIndex * .381966) * Math.PI * 2;
+        const distance = 180 + seed % 420;
+        const paperColors = ["#9CFE4C", "#D75055", "#FFD166", "#FFFFFF"];
+        return <span key={`${burstIndex}-${index}`} className="award-animated absolute left-1/2 top-1/2 rounded-[1px]" style={{ width: `${12 + seed % 13}px`, height: `${20 + seed % 21}px`, backgroundColor: paperColors[seed % paperColors.length], "--paper-x": `${Math.cos(angle) * distance}px`, "--paper-y": `${Math.sin(angle) * distance}px`, "--paper-rotate": `${(seed % 2 ? 1 : -1) * (360 + seed % 900)}deg`, animation: `awardPaperSplash ${1 + seed % 8 * .12}s cubic-bezier(.1,.65,.25,1) ${seed % 10 * .018}s both` } as CSSProperties} />;
+      }))}</div>}
       <div className="pointer-events-none absolute inset-x-0 top-[40%] z-0 overflow-hidden opacity-80" aria-hidden="true">
         <div className="award-animated flex w-max items-center" style={{ animation: "awardIconsScrollRight 45s linear infinite" }}>
           {[0, 1].map(copy => <div key={copy} className="flex shrink-0 items-center gap-5 pr-5 sm:gap-9 sm:pr-9">
@@ -294,16 +339,16 @@ export default function AwardSummary() {
           <img src="https://res.cloudinary.com/doqyrkqgw/image/upload/v1797420134/sf-award_ls7x4m.png" alt="Seventy Five Awards" className="h-20 w-auto max-w-[30%] object-contain brightness-0 sm:h-32 lg:h-40" />
           <div className="max-w-[68%] text-left">
             <h2 className="text-3xl font-semibold leading-tight tracking-wide text-black sm:text-6xl" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>{preview.category.title}</h2>
-            <p className="mt-3 inline-block bg-[#B4FB7C] px-5 py-2 text-base font-bold uppercase tracking-[.3em] text-black sm:text-xl" style={{ transform: "rotate(-2deg)", clipPath: "polygon(0 9%, 4% 0, 94% 3%, 100% 0, 97% 48%, 100% 100%, 5% 96%, 0 100%, 3% 52%)" }}>The nominees</p>
+            <p className="mt-3 inline-block bg-[#B4FB7C] px-5 py-2 text-base font-bold uppercase tracking-[.3em] text-black sm:text-xl" style={{ transform: revealed ? "rotate(-2deg) scale(1.5)" : "rotate(-2deg)", animation: revealed ? "awardWinnerTag .9s cubic-bezier(.2,.8,.2,1) both" : undefined, clipPath: "polygon(0 9%, 4% 0, 94% 3%, 100% 0, 97% 48%, 100% 100%, 5% 96%, 0 100%, 3% 52%)" }}>{revealed ? "Winner" : "The nominees"}</p>
           </div>
         </div>
         {!revealed ? <div className="relative mt-0 flex min-h-0 w-full flex-1 items-center justify-center" style={{ opacity: exiting ? 0 : 1, transform: exiting ? "translateY(-28px) scale(.94)" : "none", transition: "opacity 1s ease-in-out, transform 1s ease-in-out" }} aria-live="off"><NomineeBubbleGrid nominees={preview.nominees} /></div> :
-          <div className="award-animated relative mt-12" style={{ animation: "awardReveal 1s ease-out both" }}><p className="text-sm uppercase tracking-[.5em] text-[#B4FB7C] sm:text-xl">And the winner is</p><div className="relative mx-auto mt-8 h-40 w-40 sm:h-56 sm:w-56"><div className="pointer-events-none absolute inset-0 z-0" aria-hidden="true">{Array.from({ length: 36 }, (_, index) => {
-            const angle = index * Math.PI * 2 / 36;
-            const distance = 145 + (index % 4) * 32;
+          <div className="award-animated relative mt-4 flex min-h-0 flex-col items-center" style={{ animation: "awardReveal 1s ease-out both" }}><div className="relative mx-auto h-[40vh] w-[40vh] max-h-[65vw] max-w-[65vw]"><div className="pointer-events-none absolute inset-0 z-0" aria-hidden="true">{Array.from({ length: 52 }, (_, index) => {
+            const angle = index * Math.PI * 2 / 52;
+            const distance = 220 + (index % 4) * 50;
             const kind = index % 3;
-            return <span key={index} className={`award-animated absolute left-1/2 top-1/2 ${kind === 2 ? "h-3 w-2 rounded-sm" : "text-2xl sm:text-3xl"}`} style={{ "--burst-x": `${Math.cos(angle) * distance}px`, "--burst-y": `${Math.sin(angle) * distance}px`, "--burst-rotate": `${(index % 2 ? 1 : -1) * (360 + index * 13)}deg`, backgroundColor: kind === 2 ? (index % 2 ? "#D75055" : "#B4FB7C") : undefined, animation: `awardBurst ${1.7 + index % 4 * .2}s ease-out ${index % 5 * .045}s both` } as CSSProperties}>{kind === 0 ? "🎾" : kind === 1 ? "❄️" : null}</span>;
-          })}</div>{preview.winner.cover_image ? <img src={previewImageUrl(preview.winner.cover_image, 640)} alt="" className="relative z-10 h-full w-full rounded-full border-4 border-[#B4FB7C] object-cover shadow-[0_0_60px_#B4FB7C70]" /> : <div className="relative z-10 h-full w-full rounded-full border-4 border-[#B4FB7C] bg-[#474243]" />}</div><h3 className="relative z-10 mt-7 text-4xl font-bold text-[#B4FB7C] sm:text-7xl">{preview.winner.title}</h3></div>}
+            return <span key={index} className={`award-animated absolute left-1/2 top-1/2 ${kind === 2 ? "h-4 w-3 rounded-sm" : "text-4xl sm:text-5xl"}`} style={{ "--burst-x": `${Math.cos(angle) * distance}px`, "--burst-y": `${Math.sin(angle) * distance}px`, "--burst-rotate": `${(index % 2 ? 1 : -1) * (360 + index * 13)}deg`, backgroundColor: kind === 2 ? (index % 2 ? "#D75055" : "#B4FB7C") : undefined, animation: `awardBurst ${1.7 + index % 4 * .2}s ease-out ${index % 5 * .045}s both` } as CSSProperties}>{kind === 0 ? "🎾" : kind === 1 ? "❄️" : null}</span>;
+          })}</div>{preview.winner.cover_image ? <img src={previewImageUrl(preview.winner.cover_image, 640)} alt="" className="relative z-10 h-full w-full rounded-full border-4 border-[#B4FB7C] object-cover shadow-[0_0_60px_#B4FB7C70]" /> : <div className="relative z-10 h-full w-full rounded-full border-4 border-[#B4FB7C] bg-[#474243]" />}</div><h3 className="relative z-10 mt-7 text-4xl font-bold text-[#B4FB7C] sm:text-7xl" style={{ fontFamily: "Krungthep" }}>{preview.winner.title}</h3></div>}
       </div>
       <div className="absolute right-5 top-5 z-20 flex gap-2"><button className="rounded-lg bg-white/10 px-4 py-2 hover:bg-white/20" onClick={() => setPlay(value => value + 1)}>Replay</button><button className="rounded-lg bg-white/10 px-4 py-2 hover:bg-white/20" onClick={() => setPreview(null)}>Close</button></div>
     </div>}
